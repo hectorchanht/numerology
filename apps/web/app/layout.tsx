@@ -104,6 +104,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           src="https://static.cloudflareinsights.com/beacon.min.js"
           data-cf-beacon='{"token": "7206364019734f348fdbdfd4112816b1"}'
         />
+        {/* Dawn Analytics (PostHog) — anonymous behavioural analytics; standard: dawn-game-analytics-standard.md */}
+        <script defer src="/dawn-analytics.js" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'window.addEventListener("load",function(){try{if(window.DA){DA.init({game:"numerology",type:"app",version:"analytics-v1"});DA.track("pageview",{page:location.pathname});}}catch(e){}});',
+          }}
+        />
       </head>
       <body>
         <SideNav />
