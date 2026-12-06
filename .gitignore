@@ -39,3 +39,16 @@ blobs/
 # Dawn internal - never commit planning or internal docs (2026-11-19)
 .planning/
 plans/
+
+# Env / secrets (2026-12-06 init): cover every .env variant, keep the example
+.env*
+!.env.example
+.dev.vars
+*.pem
+*.key
+secrets/
+
+# Agent docs stay local (Dawn Gate bans internal .md in the tree)
+/CLAUDE.md
+DESIGN.md
+DESIGN.json
