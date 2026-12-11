@@ -5,6 +5,7 @@ import { TabBar } from "@/components/TabBar";
 import { AppShell } from "@/components/AppShell";
 import { SideNav } from "@/components/SideNav";
 import { DragScroll } from "@/components/DragScroll";
+import { DawnFooter, DawnStyle } from "@/components/DawnChrome";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -114,9 +115,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
+        <DawnStyle />
         <SideNav />
         <div className="app">
           <AppShell>{children}</AppShell>
+          <DawnFooter />
         </div>
         <TabBar />
         <DragScroll />

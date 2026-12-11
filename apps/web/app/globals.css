@@ -132,6 +132,8 @@ svg.i.sm { width: 18px; height: 18px; }
 
 /* ---------- Shell ---------- */
 .app { max-width: 430px; margin: 0 auto; min-height: 100vh; position: relative; }
+/* Shared Dawn footer (lib/dawn-chrome v1): sits below every page, clear of the fixed tab bar. */
+.dawn-footer-wrap { display: block; padding: 0 var(--pad) calc(var(--tab-h) + var(--safe-b) + 8px); color: var(--label-2); }
 /* 響應式 layout wrapper:手機透明(display:contents → 版面同未包之前一樣),平板/桌面先變 grid。 */
 .split, .split > *, .form-cols, .form-col, .report-body, .yj-layout, .yj-col { display: contents; }
 .side { display: none; }

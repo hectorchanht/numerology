@@ -1,0 +1,23 @@
+{
+  "$schema-note": "Props for the shared Dawn chrome on numerology.dawnstudio.app. Component: https://dawnstudio.app/lib/dawn-chrome/v1/dawn-chrome.mjs. apps/web/chrome/dawn-chrome.html carries the style + footer regions; apps/web/components/DawnChrome.tsx renders them verbatim, markers included, from the root layout (SSR HTML is checkable). No shared header: the app keeps its own SideNav/TabBar navigation. Edit props here, then: node scripts/dawn-chrome.mjs sync",
+  "brand": {
+    "name": "知命 · 八字紫微合參",
+    "href": "/"
+  },
+  "accent": "var(--accent)",
+  "line": "var(--sep)",
+  "inset": "0",
+  "header": false,
+  "footer": {
+    "tagline": "<strong>知命</strong> · 八字紫微合參 · 文化與自我反思工具，非宿命預測 · a Dawn Studio product",
+    "links": [
+      {
+        "href": "https://dawnstudio.app/#manifesto",
+        "label": "Built by one creator, free — no ads, no data selling"
+      }
+    ]
+  },
+  "pages": [
+    "apps/web/chrome/dawn-chrome.html"
+  ]
+}

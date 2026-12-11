@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   webpack: (config, { isServer }) => {
+    // The shared Dawn chrome regions ship as raw HTML strings (`?raw`), verbatim.
+    config.module.rules.push({ resourceQuery: /raw/, type: "asset/source" });
     if (!isServer) {
       // @dawn-studio/zh-convert has a node:module fallback for CJS envs;
       // browser bundle never hits it — stub it out.
