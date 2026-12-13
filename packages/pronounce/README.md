@@ -43,7 +43,17 @@ import { PronounceButton } from "@dawn-studio/pronounce";
 />;
 ```
 
-Props:
+## Options
+
+Every setting is exposed; every default is exported as a frozen object, so you
+read or spread it instead of copying numbers:
+
+```ts
+import { DEFAULT_PRONOUNCE_BUTTON_OPTIONS, DEFAULT_SPEECH_OPTIONS } from "@dawn-studio/pronounce";
+<PronounceButton text="hi" speechOptions={{ ...DEFAULT_SPEECH_OPTIONS, rate: 0.9 }} />;
+```
+
+`PronounceButton` props (defaults in `DEFAULT_PRONOUNCE_BUTTON_OPTIONS`):
 
 | prop             | type                                              | default              | notes                                                        |
 | ---------------- | ------------------------------------------------- | -------------------- | ------------------------------------------------------------ |
@@ -59,6 +69,23 @@ Props:
 | `langColors`     | `{ [tag]: string }`                               | blue/green, else blue| theme color per language (button, ripples, menu highlight)   |
 | `speechOptions`  | `UseSpeechOptions`                                | —                    | `rate`, `pitch`, `volume`, `voice` (name/voiceURI), `pickVoice` |
 | `reading`        | `string`                                          | —                    | pronunciation label (pinyin/jyutping/romaji…) shown above the button; caller supplies the correct reading for the active language |
+| `size`           | `number`                                          | `32`                 | button diameter, px                                          |
+| `longPressMs`    | `number`                                          | `550`                | touch long-press time that opens the language menu, ms       |
+
+`useSpeech(options)` / `speechOptions` (defaults in `DEFAULT_SPEECH_OPTIONS`):
+
+| option              | type                               | default | notes                                                  |
+| ------------------- | ---------------------------------- | ------- | ------------------------------------------------------ |
+| `rate`              | `number` (0.1–10)                  | `1.0`   | speaking rate                                          |
+| `pitch`             | `number` (0–2)                     | `1.0`   |                                                        |
+| `volume`            | `number` (0–1)                     | `1.0`   |                                                        |
+| `voice`             | `string \| null`                   | —       | exact `SpeechSynthesisVoice.name` or `voiceURI`        |
+| `pickVoice`         | `(voices, lang) => voice \| undefined` | —   | custom voice selection, wins over the built-in match   |
+| `maxSentenceLength` | `number`                           | `120`   | `speakAll` sentence cap before a new utterance starts |
+
+Language data tables are exported too: `DEFAULT_LANGS`, `DEFAULT_LANG_NAMES`
+(18 languages × UI locale), `DEFAULT_LANG_BADGES`, `DEFAULT_LANG_COLORS`,
+`FALLBACK_LANG_COLOR`.
 
 ## Drive speech yourself
 

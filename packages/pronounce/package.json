@@ -21,9 +21,11 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --test test/smoke.test.mjs"
+    "test": "node --test test/smoke.test.mjs && npm run check:config-surface",
+    "check:config-surface": "npx -y -p github:hectorchanht/dawn-test-kit#543b7b8 dawn-config-surface .",
+    "prepublishOnly": "npm run build && npm test"
   },
   "type": "module",
   "types": "./dist/index.d.ts",
-  "version": "0.5.1"
+  "version": "0.6.0"
 }

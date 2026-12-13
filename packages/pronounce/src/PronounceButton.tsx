@@ -41,7 +41,16 @@ const SPEAK_WORD: Record<PronounceLocale, string> = {
   en: "speak",
 };
 
-const BTN_SIZE = 32;
+/** PronounceButton 的預設值(凍結):調用方可讀取/展開,勿另抄數字。 */
+export const DEFAULT_PRONOUNCE_BUTTON_OPTIONS = Object.freeze({
+  locale: "zht" as PronounceLocale,
+  mode: "single" as "single" | "all",
+  langs: Object.freeze([...DEFAULT_LANGS]) as readonly SpeechLang[],
+  /** 按鈕直徑(px) */
+  size: 32,
+  /** 觸控長按開語言選單的時間(ms) */
+  longPressMs: 550,
+});
 
 export interface PronounceButtonProps {
   /** 要朗讀的文字 */
@@ -79,12 +88,16 @@ export interface PronounceButtonProps {
    * 純展示用,不影響發音;調用方負責提供與當前語言對應的正確讀音。
    */
   reading?: string;
+  /** 按鈕直徑(px),預設 32。 */
+  size?: number;
+  /** 觸控長按開語言選單的時間(ms),預設 550。 */
+  longPressMs?: number;
 }
 
 export function PronounceButton({
   text,
-  locale = "zht",
-  mode = "single",
+  locale = DEFAULT_PRONOUNCE_BUTTON_OPTIONS.locale,
+  mode = DEFAULT_PRONOUNCE_BUTTON_OPTIONS.mode,
   langs,
   defaultLang,
   controlledLang,
@@ -94,11 +107,15 @@ export function PronounceButton({
   langColors,
   speechOptions,
   reading,
+  size = DEFAULT_PRONOUNCE_BUTTON_OPTIONS.size,
+  longPressMs = DEFAULT_PRONOUNCE_BUTTON_OPTIONS.longPressMs,
 }: PronounceButtonProps) {
   const { speak, speakAll, stop, isPlaying, currentLang } =
     useSpeech(speechOptions);
   const langList =
-    langs && langs.length > 0 ? langs : DEFAULT_LANGS;
+    langs && langs.length > 0
+      ? langs
+      : [...DEFAULT_PRONOUNCE_BUTTON_OPTIONS.langs];
   const initialLang =
     controlledLang ??
     (defaultLang && langList.includes(defaultLang)
@@ -123,7 +140,7 @@ export function PronounceButton({
     if (controlledLang !== undefined) setInternalLang(controlledLang);
   }, [controlledLang]);
 
-  // 觸控長按開選單(550ms):non-passive 才能 preventDefault 擋住系統選單
+  // 觸控長按開選單(longPressMs,預設 550ms):non-passive 才能 preventDefault 擋住系統選單
   useEffect(() => {
     const btn = btnRef.current;
     if (!btn) return;
@@ -139,7 +156,7 @@ export function PronounceButton({
         e.preventDefault();
         suppressMenuUntil.current = Date.now() + 1200;
         setShowMenu(true);
-      }, 550);
+      }, longPressMs);
     };
     btn.addEventListener("touchstart", onTouchStart, { passive: false });
     btn.addEventListener("touchend", clear);
@@ -152,7 +169,7 @@ export function PronounceButton({
       btn.removeEventListener("touchcancel", clear);
       clear();
     };
-  }, []);
+  }, [longPressMs]);
 
   // 選單關閉規則:點選單/按鈕以外即關(hover 不關,讓觸控好操作)
   useEffect(() => {
@@ -253,8 +270,8 @@ export function PronounceButton({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          width: BTN_SIZE,
-          height: BTN_SIZE,
+          width: size,
+          height: size,
           borderRadius: "8px",
           border: `1px solid ${isPlaying ? themeColor : "var(--sep)"}`,
           backgroundColor: isPlaying ? `${themeColor}0d` : "var(--card-3)",

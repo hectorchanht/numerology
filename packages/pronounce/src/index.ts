@@ -7,6 +7,7 @@ export {
   normalizeLangTag,
   ZH_HK,
   ZH_CN,
+  DEFAULT_SPEECH_OPTIONS,
   type SpeechLang,
   type UseSpeechOptions,
 } from "./useSpeech.js";
@@ -21,5 +22,9 @@ export {
   getLangColor,
   type PronounceLocale,
 } from "./langs.js";
-export { PronounceButton, type PronounceButtonProps } from "./PronounceButton.js";
+export {
+  PronounceButton,
+  DEFAULT_PRONOUNCE_BUTTON_OPTIONS,
+  type PronounceButtonProps,
+} from "./PronounceButton.js";
 export { speechText } from "./speechText.js";
