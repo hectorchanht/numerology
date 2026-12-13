@@ -22,7 +22,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "node --test test/smoke.test.mjs && npm run check:config-surface",
-    "check:config-surface": "npx -y -p github:hectorchanht/dawn-test-kit#9c6ac0c dawn-config-surface .",
+    "check:config-surface": "npx -y -p github:hectorchanht/dawn-test-kit#543b7b8 dawn-config-surface .",
     "prepublishOnly": "npm run build && npm test"
   },
   "type": "module",
