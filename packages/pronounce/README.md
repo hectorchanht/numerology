@@ -83,6 +83,23 @@ import { DEFAULT_PRONOUNCE_BUTTON_OPTIONS, DEFAULT_SPEECH_OPTIONS } from "@dawn-
 | `pickVoice`         | `(voices, lang) => voice \| undefined` | —   | custom voice selection, wins over the built-in match   |
 | `maxSentenceLength` | `number`                           | `120`   | `speakAll` sentence cap before a new utterance starts |
 
+`PronouncePair` — one button per language side by side (default 粵 + 普), so no
+right-click / long-press is needed to reach the second voice. Use it on every Chinese
+pronounce surface (popup, dictionary, read-aloud). It takes every `PronounceButton` prop
+except the language-selection ones, plus (defaults in `DEFAULT_PRONOUNCE_PAIR_OPTIONS`):
+
+| option      | type                                  | default              | notes                                             |
+| ----------- | ------------------------------------- | -------------------- | ------------------------------------------------- |
+| `langs`     | `readonly SpeechLang[]`               | `["zh-HK", "zh-CN"]` | one button per entry, in this order               |
+| `gap`       | `string` (CSS length)                 | `"0.35rem"`          | space between the buttons                         |
+| `transform` | `(text, lang) => string`              | —                    | per-language rewrite before speaking (polyphones) |
+| `readings`  | `{ [bcp47]: string }`                 | —                    | per-button reading shown above it (Jyutping/pinyin) |
+
+```tsx
+import { PronouncePair } from "@dawn-studio/pronounce";
+<PronouncePair text="乾" locale="zht" readings={{ "zh-HK": "kin4", "zh-CN": "qián" }} />;
+```
+
 Language data tables are exported too: `DEFAULT_LANGS`, `DEFAULT_LANG_NAMES`
 (18 languages × UI locale), `DEFAULT_LANG_BADGES`, `DEFAULT_LANG_COLORS`,
 `FALLBACK_LANG_COLOR`.

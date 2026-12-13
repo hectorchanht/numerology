@@ -27,4 +27,9 @@ export {
   DEFAULT_PRONOUNCE_BUTTON_OPTIONS,
   type PronounceButtonProps,
 } from "./PronounceButton.js";
+export {
+  PronouncePair,
+  DEFAULT_PRONOUNCE_PAIR_OPTIONS,
+  type PronouncePairProps,
+} from "./PronouncePair.js";
 export { speechText } from "./speechText.js";

@@ -14,7 +14,7 @@ import { Icon, SECTION_ICON } from "@/components/Icon";
 import { AiModelNote, AiModelRegen } from "@/components/AiModelNote";
 import { Seg, ScreenNav } from "@/components/ui";
 import { go } from "@/lib/nav";
-import { PronounceButton } from "@dawn-studio/pronounce";
+import { PronouncePair } from "@dawn-studio/pronounce";
 import { speechText } from "@/lib/speechText";
 
 /** 分段定義:key 對應引擎 REPORT_SEGMENTS / FORTUNE_SEGMENTS,label 用作章節卡標題。 */
@@ -117,7 +117,7 @@ export function StreamedReport({
   const running = !!slots?.some((s) => s.status === "streaming");
   const settled = slots ? slots.filter((s) => s.status !== "streaming").length : 0;
   const lensLabel = (l: Lens) => t(LENSES.find((x) => x.key === l)!.labelKey);
-  /** 朗讀:每節一粒,預設跟介面語言(粵 / 普 / 英),撳開選單可換。 */
+  /** 朗讀:中文介面每節 粵、普 兩掣並排(介面語言排先);英文報告只得英文一掣(中文聲讀英文無意義)。 */
   const ttsLangs = locale === "en" ? ["en-US"] : locale === "zhs" ? ["zh-CN", "zh-HK"] : ["zh-HK", "zh-CN"];
 
   const key = JSON.stringify(input);
@@ -514,7 +514,7 @@ export function StreamedReport({
                       {state !== "stateDone" ? <span className="sec-state">{t(`report.${state}` as TKey)}</span> : null}
                       {readText ? (
                         <span className="sec-tts" title={t("select.readSection")}>
-                          <PronounceButton text={readText} locale={locale} mode="all" langs={ttsLangs} />
+                          <PronouncePair text={readText} locale={locale} mode="all" langs={ttsLangs} />
                         </span>
                       ) : null}
                     </div>

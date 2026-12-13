@@ -160,3 +160,43 @@ test("splitSpeechSentences 預設上限 = DEFAULT_SPEECH_OPTIONS.maxSentenceLeng
   assert.deepEqual(splitSpeechSentences(s), splitSpeechSentences(s, DEFAULT_SPEECH_OPTIONS.maxSentenceLength));
   assert.notDeepEqual(splitSpeechSentences(s), splitSpeechSentences(s, 40));
 });
+
+// conv-454 T16 seam:中文發音面必須粵、普兩掣並排;PronouncePair 少一掣即 fail
+// PronounceButton 無 speechSynthesis 即 return null:SSR 測試前裝一個最細 stub
+const withSpeech = (fn) => {
+  const had = "window" in globalThis, prev = globalThis.window;
+  globalThis.window = { speechSynthesis: { getVoices: () => [] }, addEventListener() {}, removeEventListener() {} };
+  try { return fn(); } finally { if (had) globalThis.window = prev; else delete globalThis.window; }
+};
+test("PronouncePair:預設渲染 粵 + 普 兩個掣,每掣一語,transform 逐語言套用", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { PronouncePair, DEFAULT_PRONOUNCE_PAIR_OPTIONS } = await import("../dist/index.js");
+  assert.deepEqual([...DEFAULT_PRONOUNCE_PAIR_OPTIONS.langs], ["zh-HK", "zh-CN"]);
+  const seen = [];
+  const html = withSpeech(() => renderToStaticMarkup(
+    createElement(PronouncePair, {
+      text: "乾",
+      locale: "zht",
+      transform: (t, lang) => (seen.push(lang), t),
+      readings: { "zh-HK": "kin4", "zh-CN": "qián" },
+    }),
+  ));
+  const buttons = html.match(/<button\b/g) ?? [];
+  assert.equal(buttons.length, 2, `應有兩個掣,實得 ${buttons.length}: ${html}`);
+  assert.deepEqual(seen, ["zh-HK", "zh-CN"]);
+  assert.ok(html.includes("粵") && html.includes("普"), "兩掣角標 粵/普 都要見到");
+  assert.ok(html.includes("kin4") && html.includes("qián"), "逐語言讀音標註");
+  assert.ok(html.indexOf("粵") < html.indexOf("普"), "粵先普後");
+});
+
+test("PronouncePair:langs 自訂順序(簡體介面 普先粵後)", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { PronouncePair } = await import("../dist/index.js");
+  const html = withSpeech(() => renderToStaticMarkup(
+    createElement(PronouncePair, { text: "你好", locale: "zhs", langs: ["zh-CN", "zh-HK"] }),
+  ));
+  assert.equal((html.match(/<button\b/g) ?? []).length, 2);
+  assert.ok(html.indexOf("普") < html.indexOf("粵"));
+});
