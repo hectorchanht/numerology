@@ -138,3 +138,25 @@ test("getLangColor:內建/自訂/退回預設藍", () => {
   assert.equal(getLangColor("ja-JP"), "#0071e3");
   assert.equal(getLangColor("ja-JP", { "ja-JP": "#ff0000" }), "#ff0000");
 });
+
+// CONFIG-SURFACE (conv-458): every setting's default is an exported, frozen value
+// the code actually uses — no hidden constants.
+import { DEFAULT_SPEECH_OPTIONS, DEFAULT_PRONOUNCE_BUTTON_OPTIONS } from "../dist/index.js";
+
+test("DEFAULT_SPEECH_OPTIONS:凍結 + 全部鍵", () => {
+  assert.ok(Object.isFrozen(DEFAULT_SPEECH_OPTIONS));
+  assert.deepEqual(Object.keys(DEFAULT_SPEECH_OPTIONS).sort(), ["maxSentenceLength", "pitch", "rate", "volume"]);
+});
+
+test("DEFAULT_PRONOUNCE_BUTTON_OPTIONS:凍結 + 預設粵/普(向後兼容)", () => {
+  assert.ok(Object.isFrozen(DEFAULT_PRONOUNCE_BUTTON_OPTIONS));
+  assert.deepEqual([...DEFAULT_PRONOUNCE_BUTTON_OPTIONS.langs], ["zh-HK", "zh-CN"]);
+  assert.equal(DEFAULT_PRONOUNCE_BUTTON_OPTIONS.size, 32);
+  assert.equal(DEFAULT_PRONOUNCE_BUTTON_OPTIONS.longPressMs, 550);
+});
+
+test("splitSpeechSentences 預設上限 = DEFAULT_SPEECH_OPTIONS.maxSentenceLength", () => {
+  const s = "一二三四五。".repeat(60) + "a".repeat(500);
+  assert.deepEqual(splitSpeechSentences(s), splitSpeechSentences(s, DEFAULT_SPEECH_OPTIONS.maxSentenceLength));
+  assert.notDeepEqual(splitSpeechSentences(s), splitSpeechSentences(s, 40));
+});

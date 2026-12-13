@@ -33,7 +33,17 @@ export interface UseSpeechOptions {
     voices: SpeechSynthesisVoice[],
     lang: SpeechLang,
   ) => SpeechSynthesisVoice | undefined;
+  /** speakAll 分句上限(字元),超過才另起一句(預設 120)。 */
+  maxSentenceLength?: number;
 }
+
+/** useSpeech 的預設值(凍結):調用方可讀取/展開,勿另抄數字。 */
+export const DEFAULT_SPEECH_OPTIONS = Object.freeze({
+  rate: 1.0,
+  pitch: 1.0,
+  volume: 1.0,
+  maxSentenceLength: 120,
+});
 
 /**
  * 內建語音挑選(純函數,可測試):
@@ -83,7 +93,10 @@ export function normalizeLangTag(tag: string): string {
  * 把長文本切成適合單次 utterance 的短句(純函數,可測試)。
  * 按中英句讀 。！？!?… 及換行切分,過短的合併,超長的按 maxLen 硬切。
  */
-export function splitSpeechSentences(text: string, maxLen = 120): string[] {
+export function splitSpeechSentences(
+  text: string,
+  maxLen: number = DEFAULT_SPEECH_OPTIONS.maxSentenceLength,
+): string[] {
   const out: string[] = [];
   // 先按換行分段,再在段內按句讀切分
   for (const line of text.split("\n")) {
@@ -156,9 +169,9 @@ export function useSpeech(options: UseSpeechOptions = {}) {
       if (typeof window === "undefined" || !window.speechSynthesis) return;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = normalizeLangTag(lang);
-      utterance.rate = options.rate ?? 1.0;
-      utterance.pitch = options.pitch ?? 1.0;
-      utterance.volume = options.volume ?? 1.0;
+      utterance.rate = options.rate ?? DEFAULT_SPEECH_OPTIONS.rate;
+      utterance.pitch = options.pitch ?? DEFAULT_SPEECH_OPTIONS.pitch;
+      utterance.volume = options.volume ?? DEFAULT_SPEECH_OPTIONS.volume;
 
       // 語音選擇:自訂 pickVoice > 指定 voice 名/URI > 內建語言匹配
       const all = window.speechSynthesis.getVoices();
@@ -214,14 +227,17 @@ export function useSpeech(options: UseSpeechOptions = {}) {
   const speakAll = useCallback(
     (text: string, lang: SpeechLang) => {
       if (typeof window === "undefined" || !window.speechSynthesis) return;
-      const parts = splitSpeechSentences(text);
+      const parts = splitSpeechSentences(
+        text,
+        options.maxSentenceLength ?? DEFAULT_SPEECH_OPTIONS.maxSentenceLength,
+      );
       if (parts.length === 0) return;
       window.speechSynthesis.cancel();
       const gen = ++genRef.current;
       queueRef.current = parts.slice(1);
       speakOne(parts[0]!, lang, gen);
     },
-    [speakOne],
+    [speakOne, options.maxSentenceLength],
   );
 
   const stop = useCallback(() => {
