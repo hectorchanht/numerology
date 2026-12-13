@@ -3,7 +3,8 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useLocale, LocaleSwitch, HTML_LANG, type TKey } from "@/lib/i18n";
+import { useLocale, useScript, LocaleSwitch, HTML_LANG, type TKey } from "@/lib/i18n";
+import { lockDocumentTitle, lockDomScript } from "@/lib/scriptDom";
 import { go, useNav, type Tab } from "@/lib/nav";
 import { SUB_GROUPS, type SubGroup } from "@/lib/navGroups";
 import { yjT } from "@/lib/yijingStrings";
@@ -191,6 +192,20 @@ export function TabBar() {
   useEffect(() => {
     document.documentElement.lang = HTML_LANG[locale];
   }, [locale]);
+
+  // 顯示層字形鎖——React 以外嘅繁體正本(<title>、Dawn footer)跟界面字形(conv-460/461)。
+  // Next 轉頁會換 <title>,所以睇住 <head> 再鎖;自己寫入嗰次 lockDocumentTitle 會認出,唔會循環。
+  const { zT } = useScript();
+  useEffect(() => {
+    const apply = () => {
+      lockDocumentTitle(document, zT);
+      document.querySelectorAll('[data-dawn-chrome="footer"]').forEach((el) => lockDomScript(el, zT));
+    };
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(document.head, { childList: true, characterData: true, subtree: true });
+    return () => mo.disconnect();
+  }, [zT, pathname]);
 
   // 轉頁自動收起 sheet。
   useEffect(() => {

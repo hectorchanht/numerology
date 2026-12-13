@@ -2839,6 +2839,13 @@ export function useScript(): {
 
 const SWITCH_LABELS: Record<Locale, string> = { zht: "繁", zhs: "简", en: "EN" };
 
+/** 語言切換器 aria-label:跟界面字形(zhs 唔可以出繁體「語言」)。 */
+export const LOCALE_SWITCH_ARIA: Record<Locale, string> = {
+  zht: "language / 語言",
+  zhs: "language / 语言",
+  en: "language / 語言",
+};
+
 /** `<html lang>` 跟隨界面語言。 */
 export const HTML_LANG: Record<Locale, string> = { zht: "zh-Hant", zhs: "zh-Hans", en: "en" };
 
@@ -2850,7 +2857,7 @@ export function LocaleSwitch(): React.ReactElement {
     {
       className: "seg compact",
       role: "group",
-      "aria-label": "language / 語言",
+      "aria-label": LOCALE_SWITCH_ARIA[locale],
     },
     LOCALES.map((l) =>
       createElement(
@@ -2859,6 +2866,8 @@ export function LocaleSwitch(): React.ReactElement {
           key: l,
           type: "button",
           className: locale === l ? "on" : "",
+          // 每個選項用自己語言寫(endonym),以 lang 標明:「简」喺繁體頁唔算洩漏。
+          lang: HTML_LANG[l],
           onClick: () => set(l),
           "aria-pressed": locale === l,
         },
