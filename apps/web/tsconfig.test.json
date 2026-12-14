@@ -55,6 +55,8 @@
     "lib/crossView.ts",
     "lib/cycleView.ts",
     "lib/baseRate.ts",
-    "lib/loreView.ts"
+    "lib/loreView.ts",
+    "lib/streamClient.ts",
+    "lib/modelsCache.ts"
   ]
 }
