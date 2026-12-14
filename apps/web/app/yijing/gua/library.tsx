@@ -75,7 +75,7 @@ function Detail({ hex, loc, onBack }: { hex: Hexagram; loc: YL; onBack: () => vo
               <DualPronounce
                 text={zT(hex.name)}
                 locale={loc}
-                readings={{ "zh-HK": hex.jyutping, "zh-CN": hex.pinyin }}
+                readings={{ "zh-HK": hex.jyutping, "zh-TW": hex.pinyin }}
               />
             </span>
             <span className="muted" style={{ fontSize: "0.85rem", marginLeft: "0.6rem" }}>

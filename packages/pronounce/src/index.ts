@@ -6,7 +6,7 @@ export {
   resolveVoice,
   normalizeLangTag,
   ZH_HK,
-  ZH_CN,
+  ZH_TW,
   DEFAULT_SPEECH_OPTIONS,
   type SpeechLang,
   type UseSpeechOptions,

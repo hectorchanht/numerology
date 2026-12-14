@@ -3,14 +3,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
 /**
- * 朗讀語言:任意 BCP-47 標籤("zh-HK"、"zh-CN"、"en-US"、"ja-JP"…),
+ * 朗讀語言:任意 BCP-47 標籤("zh-HK"、"zh-TW"、"en-US"、"ja-JP"…),
  * 實際可用視裝置系統語音包而定。
  */
 export type SpeechLang = string;
 
-/** 常用標籤的短寫常量(向後兼容舊版 "zh-HK" | "zh-CN")。 */
+/** 常用標籤的短寫常量:粵語 zh-HK、國語 zh-TW(國語聲一律台灣,Dawn-App-Playbook §E)。 */
 export const ZH_HK: SpeechLang = "zh-HK";
-export const ZH_CN: SpeechLang = "zh-CN";
+export const ZH_TW: SpeechLang = "zh-TW";
 
 /** useSpeech 的全部設定:全部暴露給使用者,無隱藏預設。 */
 export interface UseSpeechOptions {
@@ -48,7 +48,7 @@ export const DEFAULT_SPEECH_OPTIONS = Object.freeze({
 /**
  * 內建語音挑選(純函數,可測試):
  * 1. 指定 voice 名/URI 精確匹配(優先)
- * 2. 中文變體:只在組內匹配(國語 zh-CN/zh-TW 一組,粵語 zh-HK/yue-HK 一組),
+ * 2. 中文變體:只在組內匹配(國語 zh-TW 優先、同組退 zh-CN,粵語 zh-HK/yue-HK 一組),
  *    絕不跨組(粵語/國語互不相通,讀錯語言比無聲更差);組內無則回 undefined,
  *    等瀏覽器按 utterance.lang 自行處理
  * 3. 其他語言:lang 精確匹配 → 基底語言匹配(如 lang "en-US" 配 voice.lang "en")
@@ -67,7 +67,7 @@ export function resolveVoice<
   const want = norm(lang);
   // 中文變體分組:國語 / 粵語(新版 macOS 欣欣上報 yue-HK,視同 zh-HK)
   const CN_GROUPS = [
-    ["zh-cn", "zh-tw"],
+    ["zh-tw", "zh-cn"],
     ["zh-hk", "yue-hk"],
   ];
   const group = CN_GROUPS.find((g) => g.includes(want));

@@ -10,8 +10,9 @@ export const DEFAULT_LANG_NAMES: Record<
   Record<PronounceLocale, string>
 > = {
   "zh-HK": { zht: "廣東話", zhs: "广东话", en: "Cantonese" },
-  "zh-CN": { zht: "普通話", zhs: "普通话", en: "Mandarin" },
-  "zh-TW": { zht: "國語(台灣)", zhs: "国语(台湾)", en: "Mandarin (Taiwan)" },
+  // 國語預設 zh-TW(Dawn-App-Playbook §E,台灣口音);zh-CN 只作可選標籤
+  "zh-TW": { zht: "普通話", zhs: "普通话", en: "Mandarin" },
+  "zh-CN": { zht: "普通話(中國)", zhs: "普通话(中国)", en: "Mandarin (Mainland)" },
   "en-US": { zht: "英語(美)", zhs: "英语(美)", en: "English (US)" },
   "en-GB": { zht: "英語(英)", zhs: "英语(英)", en: "English (UK)" },
   "ja-JP": { zht: "日語", zhs: "日语", en: "Japanese" },
@@ -35,14 +36,15 @@ export const DEFAULT_LANG_NAMES: Record<
  */
 export const DEFAULT_LANG_BADGES: Record<string, string> = {
   "zh-HK": "粵",
+  "zh-TW": "普",
   "zh-CN": "普",
-  "zh-TW": "國",
 };
 
 /** 內建主題色(未列出的語言退回 iOS 藍)。使用者可用 `langColors` prop 覆寫。 */
 export const DEFAULT_LANG_COLORS: Record<string, string> = {
   "zh-HK": "#0071e3", // iOS 藍
-  "zh-CN": "#34c759", // iOS 綠
+  "zh-TW": "#34c759", // iOS 綠
+  "zh-CN": "#34c759",
 };
 
 export const FALLBACK_LANG_COLOR = "#0071e3";
@@ -75,5 +77,5 @@ export function getLangColor(
   return custom?.[lang] ?? DEFAULT_LANG_COLORS[lang] ?? FALLBACK_LANG_COLOR;
 }
 
-/** 預設語言清單(向後兼容 0.3.x):粵語 + 普通話。 */
-export const DEFAULT_LANGS = ["zh-HK", "zh-CN"];
+/** 預設語言清單:粵語 zh-HK + 國語 zh-TW(0.8.0 起國語由 zh-CN 改 zh-TW)。 */
+export const DEFAULT_LANGS = ["zh-HK", "zh-TW"];

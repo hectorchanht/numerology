@@ -28,7 +28,7 @@ so it adapts to your theme (dark/light). Undefined vars fall back to browser def
 ```tsx
 import { PronounceButton } from "@dawn-studio/pronounce";
 
-// default: Cantonese + Mandarin (backwards compatible with 0.3.x)
+// default: Cantonese (zh-HK) + Mandarin (zh-TW, Taiwan voice — since 0.8.0)
 <PronounceButton text="你好" locale="zht" />;
 
 // any languages, fully configured
@@ -60,7 +60,7 @@ import { DEFAULT_PRONOUNCE_BUTTON_OPTIONS, DEFAULT_SPEECH_OPTIONS } from "@dawn-
 | `text`           | `string`                                          | —                    | text to speak (required)                                     |
 | `locale`         | `"zht" \| "zhs" \| "en"`                           | `"zht"`              | UI labels only (not the voice)                               |
 | `mode`           | `"single" \| "all"`                               | `"single"`           | `"all"` splits long text into queued sentences               |
-| `langs`          | `string[]`                                        | `["zh-HK","zh-CN"]`  | any BCP-47 tags; the switch menu lists exactly these         |
+| `langs`          | `string[]`                                        | `["zh-HK","zh-TW"]`  | any BCP-47 tags; the switch menu lists exactly these         |
 | `defaultLang`    | `string`                                          | `langs[0]`           | initial language                                             |
 | `controlledLang` | `string`                                          | —                    | fully parent-controlled language (with `onLangChange`)        |
 | `onLangChange`   | `(lang: string) => void`                           | —                    | fires when the user picks a language from the menu           |
@@ -90,14 +90,14 @@ except the language-selection ones, plus (defaults in `DEFAULT_PRONOUNCE_PAIR_OP
 
 | option      | type                                  | default              | notes                                             |
 | ----------- | ------------------------------------- | -------------------- | ------------------------------------------------- |
-| `langs`     | `readonly SpeechLang[]`               | `["zh-HK", "zh-CN"]` | one button per entry, in this order               |
+| `langs`     | `readonly SpeechLang[]`               | `["zh-HK", "zh-TW"]` | one button per entry, in this order               |
 | `gap`       | `string` (CSS length)                 | `"0.35rem"`          | space between the buttons                         |
 | `transform` | `(text, lang) => string`              | —                    | per-language rewrite before speaking (polyphones) |
 | `readings`  | `{ [bcp47]: string }`                 | —                    | per-button reading shown above it (Jyutping/pinyin) |
 
 ```tsx
 import { PronouncePair } from "@dawn-studio/pronounce";
-<PronouncePair text="乾" locale="zht" readings={{ "zh-HK": "kin4", "zh-CN": "qián" }} />;
+<PronouncePair text="乾" locale="zht" readings={{ "zh-HK": "kin4", "zh-TW": "qián" }} />;
 ```
 
 Language data tables are exported too: `DEFAULT_LANGS`, `DEFAULT_LANG_NAMES`
@@ -129,7 +129,9 @@ const v = resolveVoice(voices, "zh-HK", "Google 粵語（香港）");
 `SpeechLang` is just `string` — pass any BCP-47 tag. Voice selection order:
 custom `pickVoice` → explicit `voice` name/URI → exact lang match → base-language match
 → browser default for the utterance lang.
-Chinese variants never cross-fallback: `zh-CN`/`zh-TW` (Mandarin) and `zh-HK`/`yue-HK`
+Mandarin is `zh-TW` (Taiwan voice, e.g. Mei-Jia / zh-TW-HsiaoChenNeural); with no Taiwan voice
+on the device it falls back to a `zh-CN` voice, never to Cantonese.
+Chinese variants never cross-fallback: `zh-TW`/`zh-CN` (Mandarin) and `zh-HK`/`yue-HK`
 (Cantonese) only match within their own group — a missing Mandarin voice will NOT
 silently speak Cantonese, it falls through to the browser default.
 
@@ -139,6 +141,7 @@ Helpers: `getLangLabel(tag, locale, custom?)`, `getLangBadge(tag, custom?)`,
 
 ## Notes
 
+- 0.8.0 (breaking): the default Mandarin voice is `zh-TW` (was `zh-CN`); `ZH_CN` is replaced by `ZH_TW`. Pass `langs={["zh-HK","zh-CN"]}` to opt back into a mainland voice.
 - SSR-safe: every `window.speechSynthesis` access is behind a runtime guard; the button renders `null` when unsupported.
 - Rapid clicks cancel the previous utterance first, so it stays responsive.
 - Touch: 550ms long-press opens the language menu (non-passive listener, suppresses the native callout/menu).

@@ -40,7 +40,7 @@ const YIJING_SPEECH_FIX: Record<string, { cmn: string; yue: string }> = {
 };
 
 /** 易經文本 TTS 前糾音:按語言代入同音字。非中文文本唔受影響。 */
-export function fixYijingSpeech(text: string, lang: "zh-HK" | "zh-CN"): string {
+export function fixYijingSpeech(text: string, lang: "zh-HK" | "zh-TW"): string {
   const key = lang === "zh-HK" ? "yue" : "cmn";
   let out = text;
   for (const [ch, sub] of Object.entries(YIJING_SPEECH_FIX)) {

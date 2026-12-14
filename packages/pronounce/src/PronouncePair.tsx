@@ -4,17 +4,17 @@
 // 單語 PronounceButton,靜態 lint 睇唔到 langs={[lang]} 係邊種聲。兩掣由 test/smoke.test.mjs 守住。
 
 import { PronounceButton, type PronounceButtonProps } from "./PronounceButton.js";
-import { ZH_CN, ZH_HK, type SpeechLang } from "./useSpeech.js";
+import { ZH_HK, ZH_TW, type SpeechLang } from "./useSpeech.js";
 
 /** PronouncePair 的預設值(凍結):粵先普後,間距 0.35rem。 */
 export const DEFAULT_PRONOUNCE_PAIR_OPTIONS = Object.freeze({
-  langs: Object.freeze([ZH_HK, ZH_CN]) as readonly SpeechLang[],
+  langs: Object.freeze([ZH_HK, ZH_TW]) as readonly SpeechLang[],
   gap: "0.35rem",
 });
 
 export interface PronouncePairProps
   extends Omit<PronounceButtonProps, "langs" | "defaultLang" | "controlledLang" | "onLangChange" | "reading"> {
-  /** 並排的語言,一語一掣。預設 ["zh-HK","zh-CN"](粵、普)。 */
+  /** 並排的語言,一語一掣。預設 ["zh-HK","zh-TW"](粵、普)。 */
   langs?: readonly SpeechLang[];
   /** 逐語言改寫朗讀文字(如多音字糾音);不傳則原文照讀。 */
   transform?: (text: string, lang: SpeechLang) => string;

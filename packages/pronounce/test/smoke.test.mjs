@@ -66,7 +66,7 @@ import {
   getLangColor,
   DEFAULT_LANGS,
   ZH_HK,
-  ZH_CN,
+  ZH_TW,
 } from "../dist/index.js";
 
 test("exports new v0.4.0 symbols", () => {
@@ -75,14 +75,15 @@ test("exports new v0.4.0 symbols", () => {
   assert.equal(typeof getLangLabel, "function");
   assert.equal(typeof getLangBadge, "function");
   assert.equal(typeof getLangColor, "function");
-  assert.deepEqual(DEFAULT_LANGS, ["zh-HK", "zh-CN"]);
+  assert.deepEqual(DEFAULT_LANGS, ["zh-HK", "zh-TW"]);
   assert.equal(ZH_HK, "zh-HK");
-  assert.equal(ZH_CN, "zh-CN");
+  assert.equal(ZH_TW, "zh-TW");
 });
 
 const FAKE_VOICES = [
   { name: "Google 粵語（香港）", lang: "zh-HK", voiceURI: "uri-yue" },
   { name: "Google 國語（中國）", lang: "zh-CN", voiceURI: "uri-cmn" },
+  { name: "Mei-Jia", lang: "zh-TW", voiceURI: "uri-tw" },
   { name: "Samantha", lang: "en-US", voiceURI: "uri-en" },
 ];
 
@@ -93,8 +94,10 @@ test("resolveVoice:指定 voice 名/URI 精確匹配", () => {
 
 test("resolveVoice:lang 精確匹配 → 基底匹配 → undefined", () => {
   assert.equal(resolveVoice(FAKE_VOICES, "zh-HK").name, "Google 粵語（香港）");
-  // zh-TW 無精確匹配,退回同組國語 zh-CN(唔再退去粵語)
-  assert.equal(resolveVoice(FAKE_VOICES, "zh-TW").lang, "zh-CN");
+  // 國語:有台灣聲即用台灣聲
+  assert.equal(resolveVoice(FAKE_VOICES, "zh-TW").name, "Mei-Jia");
+  // 裝置無台灣聲:退回同組國語 zh-CN(唔再退去粵語,寧可有聲)
+  assert.equal(resolveVoice(FAKE_VOICES.filter((v) => v.lang !== "zh-TW"), "zh-TW").lang, "zh-CN");
   assert.equal(resolveVoice(FAKE_VOICES, "ja-JP"), undefined);
   // 下劃線分隔亦正規化
   assert.equal(resolveVoice(FAKE_VOICES, "en_US").name, "Samantha");
@@ -150,7 +153,7 @@ test("DEFAULT_SPEECH_OPTIONS:凍結 + 全部鍵", () => {
 
 test("DEFAULT_PRONOUNCE_BUTTON_OPTIONS:凍結 + 預設粵/普(向後兼容)", () => {
   assert.ok(Object.isFrozen(DEFAULT_PRONOUNCE_BUTTON_OPTIONS));
-  assert.deepEqual([...DEFAULT_PRONOUNCE_BUTTON_OPTIONS.langs], ["zh-HK", "zh-CN"]);
+  assert.deepEqual([...DEFAULT_PRONOUNCE_BUTTON_OPTIONS.langs], ["zh-HK", "zh-TW"]);
   assert.equal(DEFAULT_PRONOUNCE_BUTTON_OPTIONS.size, 32);
   assert.equal(DEFAULT_PRONOUNCE_BUTTON_OPTIONS.longPressMs, 550);
 });
@@ -172,19 +175,19 @@ test("PronouncePair:預設渲染 粵 + 普 兩個掣,每掣一語,transform 逐�
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { PronouncePair, DEFAULT_PRONOUNCE_PAIR_OPTIONS } = await import("../dist/index.js");
-  assert.deepEqual([...DEFAULT_PRONOUNCE_PAIR_OPTIONS.langs], ["zh-HK", "zh-CN"]);
+  assert.deepEqual([...DEFAULT_PRONOUNCE_PAIR_OPTIONS.langs], ["zh-HK", "zh-TW"]);
   const seen = [];
   const html = withSpeech(() => renderToStaticMarkup(
     createElement(PronouncePair, {
       text: "乾",
       locale: "zht",
       transform: (t, lang) => (seen.push(lang), t),
-      readings: { "zh-HK": "kin4", "zh-CN": "qián" },
+      readings: { "zh-HK": "kin4", "zh-TW": "qián" },
     }),
   ));
   const buttons = html.match(/<button\b/g) ?? [];
   assert.equal(buttons.length, 2, `應有兩個掣,實得 ${buttons.length}: ${html}`);
-  assert.deepEqual(seen, ["zh-HK", "zh-CN"]);
+  assert.deepEqual(seen, ["zh-HK", "zh-TW"]);
   assert.ok(html.includes("粵") && html.includes("普"), "兩掣角標 粵/普 都要見到");
   assert.ok(html.includes("kin4") && html.includes("qián"), "逐語言讀音標註");
   assert.ok(html.indexOf("粵") < html.indexOf("普"), "粵先普後");
@@ -195,8 +198,25 @@ test("PronouncePair:langs 自訂順序(簡體介面 普先粵後)", async () => 
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { PronouncePair } = await import("../dist/index.js");
   const html = withSpeech(() => renderToStaticMarkup(
-    createElement(PronouncePair, { text: "你好", locale: "zhs", langs: ["zh-CN", "zh-HK"] }),
+    createElement(PronouncePair, { text: "你好", locale: "zhs", langs: ["zh-TW", "zh-HK"] }),
   ));
   assert.equal((html.match(/<button\b/g) ?? []).length, 2);
   assert.ok(html.indexOf("普") < html.indexOf("粵"));
+});
+
+// conv-481 L1 seam(Dawn-App-Playbook §E):國語朗讀聲一律 zh-TW;任何預設清單出現 zh-CN / cmn-CN / zh-Hans 即 fail
+test("L1:所有預設國語聲 = zh-TW,粵語 zh-HK 不變", async () => {
+  const { DEFAULT_PRONOUNCE_PAIR_OPTIONS } = await import("../dist/index.js");
+  const lists = {
+    DEFAULT_LANGS,
+    "DEFAULT_PRONOUNCE_BUTTON_OPTIONS.langs": [...DEFAULT_PRONOUNCE_BUTTON_OPTIONS.langs],
+    "DEFAULT_PRONOUNCE_PAIR_OPTIONS.langs": [...DEFAULT_PRONOUNCE_PAIR_OPTIONS.langs],
+  };
+  for (const [name, langs] of Object.entries(lists)) {
+    assert.ok(langs.includes("zh-TW"), `${name} 要有 zh-TW: ${langs}`);
+    assert.ok(langs.includes("zh-HK"), `${name} 粵語 zh-HK 要保留: ${langs}`);
+    assert.ok(!langs.some((l) => /^(zh-CN|cmn-CN|zh-Hans|zh-SG)$/i.test(l)), `${name} 唔可以有大陸國語聲: ${langs}`);
+  }
+  assert.equal(getLangLabel("zh-TW", "zht"), "普通話");
+  assert.equal(getLangBadge("zh-TW"), "普");
 });

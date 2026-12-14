@@ -118,7 +118,7 @@ export function StreamedReport({
   const settled = slots ? slots.filter((s) => s.status !== "streaming").length : 0;
   const lensLabel = (l: Lens) => t(LENSES.find((x) => x.key === l)!.labelKey);
   /** 朗讀:中文介面每節 粵、普 兩掣並排(介面語言排先);英文報告只得英文一掣(中文聲讀英文無意義)。 */
-  const ttsLangs = locale === "en" ? ["en-US"] : locale === "zhs" ? ["zh-CN", "zh-HK"] : ["zh-HK", "zh-CN"];
+  const ttsLangs = locale === "en" ? ["en-US"] : locale === "zhs" ? ["zh-TW", "zh-HK"] : ["zh-HK", "zh-TW"];
 
   const key = JSON.stringify(input);
   // 換咗命盤 → 作廢舊一輪並清空。

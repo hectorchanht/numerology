@@ -19,7 +19,7 @@ export type { PronounceLocale };
  * whileTap spring 壓縮 + 播放中雙層波紋擴散,停止即 Rest。
  *
  * 全部設定暴露給使用者:
- * - `langs`:任意 BCP-47 語言清單(預設 ["zh-HK","zh-CN"],向後兼容)
+ * - `langs`:任意 BCP-47 語言清單(預設 ["zh-HK","zh-TW"])
  * - `defaultLang` / `controlledLang` + `onLangChange`:語言選擇
  * - `langNames` / `langBadges` / `langColors`:標籤、角標、主題色自訂
  * - `speechOptions`:語速/音調/音量/語音 全部透傳給 useSpeech
@@ -62,7 +62,7 @@ export interface PronounceButtonProps {
    * "all":先按句讀分句再排隊讀(適合段落/章節長文本)。
    */
   mode?: "single" | "all";
-  /** 可選語言清單(BCP-47)。預設 ["zh-HK","zh-CN"]。 */
+  /** 可選語言清單(BCP-47)。預設 ["zh-HK","zh-TW"]。 */
   langs?: SpeechLang[];
   /** 初始語言。預設為 langs[0]。 */
   defaultLang?: SpeechLang;

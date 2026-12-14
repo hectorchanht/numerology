@@ -318,7 +318,7 @@ export function SelectionToolbar() {
         aria-label={sel.text}
       >
         {speakBtn("zh-HK", t("select.speakCanto"))}
-        {speakBtn("zh-CN", t("select.speakMando"))}
+        {speakBtn("zh-TW", t("select.speakMando"))}
         <button type="button" onClick={openExplain} style={BTN_STYLE} aria-label={t("select.explain")} title={t("select.explain")}>
           <Icon name="msg" small />
         </button>
