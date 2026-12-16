@@ -20,6 +20,8 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { YijingHistoryPanel } from "@/components/YijingHistoryPanel";
 import { FortuneTimeline } from "@/components/FortuneTimeline";
+import { LifeTrend } from "@/components/CycleCards";
+import { FOUR_QUESTION_IDS, parseFourQuestion, fourQuestionHref, type FourQuestionId } from "@/lib/cycle";
 import { FortuneDayun, FortuneYears, FortuneRhythm } from "@/components/FortuneSections";
 import { ChartSummary, WuxingChart } from "@/components/Charts";
 import { SectionBasis } from "@/components/SectionBasis";
@@ -103,6 +105,19 @@ export default function Home() {
   const [restored, setRestored] = useState<Restored | null>(null);
   /** 命盤頁「生成 AI 解讀」:遞增 → 報告開始生成。 */
   const [reportStart, setReportStart] = useState(0);
+  /** 四問入口(?q=trough|career|move|turn):URL = state,深連結/refresh 可重現。 */
+  const [fourQ, setFourQ] = useState<FourQuestionId | null>(null);
+  useEffect(() => {
+    const read = () => setFourQ(parseFourQuestion(new URLSearchParams(window.location.search).get("q")));
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+  const pickFour = (id: FourQuestionId) => {
+    setFourQ(id);
+    try { window.history.pushState(null, "", fourQuestionHref(id)); } catch { /* ignore */ }
+    if (kept) goAi("fortune");
+  };
 
   useEffect(() => {
     kept = input && chart ? { input, chart } : null;
@@ -157,7 +172,8 @@ export default function Home() {
       setRestored(null);
       // 存入本機歷史(保留已有章節,只更新命盤/時間;有名就寫入,留空保留舊名)。
       upsertReading({ input: data.chart.input, locale, chart: data.chart, name }).catch(() => {});
-      goAi("chart");
+      // 四問入口入嚟:直接去走勢線答問題,唔好停喺命盤表。
+      goAi(fourQ ? "fortune" : "chart");
     } catch (e) {
       setError(e instanceof Error ? e.message : t("chart.errorFallback"));
     } finally {
@@ -265,6 +281,25 @@ export default function Home() {
           <div className="split-a">
             <h1 className="large">{t("form.title")}</h1>
             <p className="lede">{t("home.lede")}</p>
+
+            <h2 className="group-title">{t("four.title")}</h2>
+            <p className="muted" style={{ margin: "0 0 4px" }}>{t("four.sub")}</p>
+            <div className="four-grid">
+              {FOUR_QUESTION_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`four-btn${fourQ === id ? " on" : ""}`}
+                  aria-pressed={fourQ === id}
+                  onClick={() => pickFour(id)}
+                >
+                  {t(`four.${id}` as TKey)}
+                </button>
+              ))}
+            </div>
+            {fourQ && !ready ? (
+              <p className="notice" role="status">{t("four.pending", { q: t(`four.${fourQ}` as TKey) })}</p>
+            ) : null}
 
             {/* 點用:擺喺 lede 下面,入嚟即睇到點玩,唔使碌落去搵 */}
             <h2 className="intro-sub">{t("intro.stepsTitle")}</h2>
@@ -425,6 +460,9 @@ export default function Home() {
               {/* 八字四柱:一入命盤就見,唔使揀分頁 */}
               <BaziTable bazi={ready.chart.bazi} />
 
+              <h2 className="group-title">{t("trend.title")}</h2>
+              <LifeTrend chart={ready.chart} onAsk={() => go("chat")} />
+
               {/* 本畫面主行動:排完盤下一步就係 AI 解讀 */}
               <button
                 type="button"
@@ -570,6 +608,7 @@ export default function Home() {
                 }
               >
                 {aiSeg}
+                <LifeTrend chart={ready.chart} onAsk={() => go("chat")} />
                 <FortuneTimeline chart={ready.chart} visible={screen === "ai" && aiView === "fortune"} />
                 <h2 className="group-title">{t("card.fortuneTitle")}</h2>
               </StreamedReport>
@@ -629,7 +668,13 @@ export default function Home() {
       {/* ============ 命盤對話 ============ */}
       <section {...show("chat", true)} aria-label={t("chat.title")}>
         <ScreenNav eyebrow={t("tab.chart")} onBack={goBack} gear={false} />
-        {ready ? <ChatPanel key={JSON.stringify(ready.input)} input={ready.input} /> : <EmptyChart />}
+        {ready ? (
+          <ChatPanel
+            key={`${JSON.stringify(ready.input)}:${fourQ ?? ""}`}
+            input={ready.input}
+            initialDraft={fourQ ? t(`four.ask${fourQ[0]!.toUpperCase()}${fourQ.slice(1)}` as TKey) : ""}
+          />
+        ) : <EmptyChart />}
       </section>
     </>
   );

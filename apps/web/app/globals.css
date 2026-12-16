@@ -1276,3 +1276,45 @@ h1.large + .seg { margin-bottom: 12px; }
 .lr-cell small { font-size: 11px; font-weight: 400; color: var(--label-2); }
 .lr-san { margin: 0; padding-left: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
 .lr-kong { font-size: 10px; color: var(--label-2); margin-left: 1px; }
+
+/* ---------- 週期復盤 P0(2026-12-16):走勢線 / 四問 / 行動卡 / 個人化今日 ---------- */
+.trend-card { max-width: 100%; overflow: hidden; }
+.trend-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.trend-title { font-weight: 800; font-size: 1.02rem; }
+.trend-now-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trend-now { margin: 8px 0 4px; font-weight: 600; }
+.trend-svg { display: block; width: 100%; height: 120px; max-width: 100%; }
+.trend-band { fill: transparent; }
+.trend-band.alt { fill: var(--fill); opacity: .45; }
+.trend-band.trough { fill: var(--warn-soft); opacity: .8; }
+.trend-line { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.trend-turn { stroke: var(--gold); stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
+.trend-now-line { stroke: var(--cinnabar); stroke-width: 1.5; }
+.trend-now-dot { fill: var(--cinnabar); }
+.trend-years { display: flex; justify-content: space-between; color: var(--label-2); font-size: .8rem; margin-top: 2px; }
+.trend-segs { margin-top: 10px; }
+.trend-seg { background: var(--card-2); border: 1px solid var(--line); flex: 0 0 auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trend-seg.trough { color: var(--warn-text); }
+.trend-next { margin: 10px 0 0; font-weight: 600; }
+.trend-method { margin-top: 8px; color: var(--label-2); font-size: .85rem; }
+.trend-method p { margin: 6px 0 0; }
+.trend-ask { margin-top: 12px; }
+.four-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.four-btn { min-height: 56px; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-align: left;
+  cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.four-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+@media (max-width: 400px) { .four-grid { grid-template-columns: 1fr; } }
+.act-card { margin-bottom: 12px; max-width: 100%; overflow: hidden; }
+.act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.act-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px;
+  border-radius: 12px; background: var(--card-2); }
+.act-wide { grid-column: 1 / -1; }
+.act-k { color: var(--label-2); font-size: .8rem; }
+.act-v { font-weight: 700; overflow-wrap: anywhere; }
+.act-act { color: var(--ok-text); }
+.act-wait { color: var(--warn-text); }
+.act-conclusion { margin: 12px 0 0; font-weight: 600; }
+.daily-personal { margin-bottom: 12px; border: 1px solid var(--accent-line); }
+.daily-personal .trend-now { margin-top: 6px; }
+.mic-btn.listening { background: var(--cinnabar); color: #fff; }

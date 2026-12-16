@@ -10,6 +10,8 @@ import { type ShareCardModel } from "@/lib/shareCard";
 import { SITE_BASE } from "@/lib/yijingSite";
 import { saveYijingCast, getYijingCast } from "@/lib/yijingHistory";
 import { yjT, type YijingLocale } from "@/lib/yijingStrings";
+import { qimenActionCard } from "@/lib/cycle";
+import { ActionCard } from "@/components/CycleCards";
 
 /** 九宮格顯示序(洛書方位) */
 const GRID = [4, 9, 2, 3, 5, 7, 8, 1, 6];
@@ -198,6 +200,9 @@ export default function QimenTool({ historyId }: { historyId?: string }) {
             </div>
           </div>
 
+          <ActionCard card={qimenActionCard(result.palaces, { wuBuYuShi: wubuyu, xunKong: result.xunKong })} />
+          <details>
+            <summary className="muted" style={{ marginBottom: 12 }}>{t("act.detail")}</summary>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 12 }}>
             {GRID.map((g) => {
               const p = result.palaces.find((x) => x.gong === g)!;
@@ -225,6 +230,7 @@ export default function QimenTool({ historyId }: { historyId?: string }) {
             })}
           </div>
 
+          </details>
           <p className="muted" style={{ margin: "4px 2px 14px" }}>{t("qimen.disclaimer")}</p>
 
           <div className="btn-row" style={{ marginBottom: 24 }}>

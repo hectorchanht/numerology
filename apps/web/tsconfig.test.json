@@ -54,6 +54,7 @@
     "lib/locations.ts",
     "lib/crossView.ts",
     "lib/cycleView.ts",
+    "lib/cycle.ts",
     "lib/baseRate.ts",
     "lib/loreView.ts"
   ]

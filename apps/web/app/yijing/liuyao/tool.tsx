@@ -18,6 +18,8 @@ import { Seg } from "@/components/ui";
 import { Term } from "@/lib/highlightTerms";
 import { saveYijingCast, getYijingCast } from "@/lib/yijingHistory";
 import { AiLiuyao } from "./AiLiuyao";
+import { liuyaoActionCard } from "@/lib/cycle";
+import { ActionCard } from "@/components/CycleCards";
 
 const LINE_OPTS: { v: YaoValue; id: string }[] = [
   { v: 6, id: "yijing.line.oldYin" },
@@ -386,6 +388,9 @@ export default function LiuyaoTool({ historyId }: { historyId?: string }) {
                 {y.riPo && <span className="badge badge-warn">{yjT("liuyao.riPo", loc)}</span>}
               </div>
             ))}
+          </div>
+          <div style={{ marginTop: "1rem" }}>
+            <ActionCard card={liuyaoActionCard({ palace: result.r.palace, kong: result.r.kong, yaos: result.r.yaos })} />
           </div>
           <p className="muted" style={{ marginTop: "1rem", marginBottom: 0 }}>
             {yjT("liuyao.note", loc)}

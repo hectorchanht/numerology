@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Solar } from "lunar-javascript";
-import { useLocale, useScript } from "@/lib/i18n";
+import Link from "next/link";
+import { useLocale, useScript, type TKey } from "@/lib/i18n";
+import { listReadings, type Reading } from "@/lib/history";
+import { personalDaily } from "@/lib/cycle";
 import { Icon } from "@/components/Icon";
 import { renderShareCardPng, savePosterPng } from "@/lib/posterExport";
 import { type ShareCardModel } from "@/lib/shareCard";
@@ -26,6 +29,15 @@ export default function DailyTool() {
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** 本機最新命盤(undefined = 未讀完,null = 冇盤 → 通用黃曆 + 引導排盤) */
+  const [reading, setReading] = useState<Reading | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    listReadings()
+      .then((rs) => { if (alive) setReading(rs[0] ?? null); })
+      .catch(() => { if (alive) setReading(null); });
+    return () => { alive = false; };
+  }, []);
 
   const d = useMemo(() => {
     const now = new Date();
@@ -111,6 +123,42 @@ export default function DailyTool() {
       <p className="muted" style={{ margin: "0 0 16px" }}>
         {t("daily.lunar", { date: z(d.lunar.toString()) })}
       </p>
+
+      {reading ? (() => {
+        const b = reading.chart.bazi;
+        const pd = personalDaily({
+          dayGanZhi: d.dayGZ,
+          dayMaster: b.dayMaster,
+          useGods: b.tiaohou.useGods,
+          natalDayZhi: b.fourPillars.day.zhi,
+          natalYearZhi: b.fourPillars.year.zhi,
+        });
+        const toneKey = (x: string) => `daily.${x}${pd.tone === "push" ? "Push" : pd.tone === "hold" ? "Hold" : "Steady"}` as TKey;
+        const relKey = (`daily.rel${pd.relation === "none" ? "None" : pd.relation[0]!.toUpperCase() + pd.relation.slice(1)}`) as TKey;
+        return (
+          <div className="card daily-personal">
+            <div className="trend-head">
+              <span className="trend-title">{t("daily.personal")}</span>
+              <span className="tag trend-now-tag">{z(d.dayGZ)}日</span>
+            </div>
+            <p className="muted" style={{ margin: "4px 0 0" }}>
+              {t("daily.forChart", { dm: z(b.dayMaster), ug: z(b.tiaohou.useGods.join("、")) })}
+            </p>
+            <p className="trend-now">{t(toneKey("tone"))}</p>
+            <p style={{ margin: "4px 0" }}>{t(relKey)}</p>
+            <p style={{ margin: "4px 0", color: "var(--ok-text)", fontWeight: 600 }}>{t(toneKey("do"))}</p>
+            <p style={{ margin: "4px 0", color: "var(--warn-text)", fontWeight: 600 }}>{t(toneKey("avoid"))}</p>
+            <p className="muted" style={{ margin: "6px 0 0" }}>
+              {t("daily.jishi")} {d.best.map((x) => `${z(x.zhi)}時 ${x.range}`).join(" · ")}
+            </p>
+          </div>
+        );
+      })() : reading === null ? (
+        <div className="card daily-personal">
+          <p style={{ margin: "0 0 10px" }}>{t("daily.noChart")}</p>
+          <Link href="/" className="btn block">{t("daily.goChart")}</Link>
+        </div>
+      ) : null}
 
       <div className="card" style={{ marginBottom: 12 }}>
         <div style={{ fontWeight: 700, color: "var(--ok-text)", marginBottom: 8 }}>
