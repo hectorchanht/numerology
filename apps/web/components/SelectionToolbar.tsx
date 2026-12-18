@@ -414,7 +414,7 @@ export function SelectionToolbar() {
           ) : null}
           <button
             type="button"
-            onClick={copyAnswer}
+            onClick={copyAnswer} /* design-lint: skip T28 — 本機剪貼簿寫入,即時完成,已有 ✓ icon 回饋;冇網絡請求 */
             aria-label={copied ? t("select.copied") : t("select.copy")}
             title={copied ? t("select.copied") : t("select.copy")}
             style={{ ...BTN_STYLE, color: "var(--label-2)" }}

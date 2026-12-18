@@ -8,6 +8,7 @@ import { yjT, type YijingLocale } from "@/lib/yijingStrings";
 import { useLocale } from "@/lib/i18n";
 import { AiModelNote, AiModelRegen } from "@/components/AiModelNote";
 import { Icon } from "@/components/Icon";
+import { busyProps, BusyIcon } from "@/lib/busy";
 import { aiRequestParts, loadAi, DEFAULT_AI } from "@/lib/aiSettings";
 import { go } from "@/lib/nav";
 
@@ -41,6 +42,7 @@ export function AiInterpret(
 
   /** fresh:已有結果再生成 → 服務端跳過緩存。 */
   const start = async (fresh = false) => {
+    if (state === "loading") return;
     setState("loading");
     setText("");
     setErr(null);
@@ -67,16 +69,14 @@ export function AiInterpret(
 
   return (
     <div className="yj-ai">
-      {state === "idle" && (
-        <button type="button" className="btn block" onClick={() => start()}>
-          <Icon name="spark" />
+      {/* 首字未到之前按鈕留喺原位:disabled + spinner(T28),唔用文字 placeholder */}
+      {(state === "idle" || (state === "loading" && !text)) && (
+        <button type="button" className="btn block" onClick={() => start()} {...busyProps(state === "loading")}>
+          <BusyIcon busy={state === "loading"}>
+            <Icon name="spark" />
+          </BusyIcon>
           {yjT("ai.interpret", locale)}
         </button>
-      )}
-      {state === "loading" && !text && (
-        <p className="muted" role="status">
-          {yjT("ai.loading", locale)}
-        </p>
       )}
       {text && (
         <div className="yj-sub" aria-busy={state === "loading"}>

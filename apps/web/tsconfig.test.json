@@ -49,6 +49,7 @@
     "lib/thinking.ts",
     "lib/dragScroll.ts",
     "lib/fortuneBlocks.ts",
+    "lib/busy.tsx",
     "lib/script.ts",
     "lib/scriptDom.ts",
     "lib/locations.ts",
@@ -56,6 +57,7 @@
     "lib/cycleView.ts",
     "lib/cycle.ts",
     "lib/baseRate.ts",
-    "lib/loreView.ts"
+    "lib/loreView.ts",
+    "lib/busy.tsx"
   ]
 }

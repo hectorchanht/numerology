@@ -10,6 +10,7 @@ import { yjT, type YijingLocale } from "@/lib/yijingStrings";
 import { buildPosterModel, posterFilename, POSTER_PILLARS, type PosterRow, type PosterSource } from "@/lib/poster";
 import { renderPosterPng, savePosterPng } from "@/lib/posterExport";
 import { Icon } from "@/components/Icon";
+import { BusyIcon } from "@/lib/busy";
 
 function Row({ r }: { r: PosterRow }) {
   return (
@@ -301,7 +302,9 @@ export default function ChartPoster() {
                   aria-label={busy ? yjT("poster.exporting", loc) : yjT("poster.download", loc)}
                   title={busy ? yjT("poster.exporting", loc) : yjT("poster.download", loc)}
                 >
-                  <Icon name="download" />
+                  <BusyIcon busy={busy}>
+                    <Icon name="download" />
+                  </BusyIcon>
                 </button>
                 <p className="muted" role={failed ? "alert" : undefined}>
                   {failed ? yjT("poster.exportFail", loc) : yjT("poster.exportNote", loc)}

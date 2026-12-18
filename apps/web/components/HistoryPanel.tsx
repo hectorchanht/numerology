@@ -19,6 +19,7 @@ import {
 import { useLocale, useScript, type TKey } from "@/lib/i18n";
 import { PROVIDER_META } from "@/lib/providerMeta";
 import { Icon } from "@/components/Icon";
+import { useBusy, busyProps, BusyIcon } from "@/lib/busy";
 
 function fmtTime(ts: number): string {
   const d = new Date(ts);
@@ -75,6 +76,8 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
   const [expandedId, setExpandedId] = useState<string | null>(null);
   /** 邊一版內文展開緊:`${readingId}|${sectionKey}|${at}`,一次一版。 */
   const [viewId, setViewId] = useState<string | null>(null);
+  /** 異步動作(IndexedDB 寫入)進行中:按鈕 disabled + 原位 spinner(T28)。 */
+  const { busy, run } = useBusy();
 
   const refresh = () => {
     listReadings()
@@ -87,32 +90,38 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
     return onHistoryChanged(refresh);
   }, []);
 
-  const handleDelete = async (id: string) => {
-    await deleteReading(id).catch(() => {});
-    refresh();
-  };
+  const handleDelete = (id: string) =>
+    run(`del:${id}`, async () => {
+      await deleteReading(id).catch(() => {});
+      refresh();
+    });
 
   const startRename = (r: Reading) => {
     setEditingId(r.id);
     setEditValue(r.name ?? "");
   };
 
-  const saveRename = async (id: string) => {
-    await renameReading(id, editValue).catch(() => {});
-    setEditingId(null);
-    refresh();
-  };
+  const saveRename = (id: string) =>
+    run(`rename:${id}`, async () => {
+      await renameReading(id, editValue).catch(() => {});
+      setEditingId(null);
+      refresh();
+    });
 
-  const handleClear = async () => {
+  const handleClear = () => {
     if (!window.confirm(t("history.clearConfirm"))) return;
-    await clearReadings().catch(() => {});
-    refresh();
+    void run("clear", async () => {
+      await clearReadings().catch(() => {});
+      refresh();
+    });
   };
 
-  const handleDeleteVersion = async (r: Reading, key: string, at: number) => {
+  const handleDeleteVersion = (r: Reading, key: string, at: number) => {
     if (!window.confirm(t("history.deleteVersionConfirm"))) return;
-    await deleteSectionVersion(r.id, key, at).catch(() => {});
-    refresh();
+    void run(`ver:${r.id}|${key}|${at}`, async () => {
+      await deleteSectionVersion(r.id, key, at).catch(() => {});
+      refresh();
+    });
   };
 
   /** 版本來源一行:provider(短名或原 id) · model(空白就唔顯示) · 視角。 */
@@ -190,10 +199,13 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
                         type="button"
                         className="btn"
                         onClick={() => void saveRename(r.id)}
+                        {...busyProps(busy(`rename:${r.id}`))}
                         aria-label={t("history.save")}
                         title={t("history.save")}
                       >
-                        <Icon name="check" small />
+                        <BusyIcon busy={busy(`rename:${r.id}`)} small>
+                          <Icon name="check" small />
+                        </BusyIcon>
                       </button>
                       <button
                         type="button"
@@ -251,10 +263,13 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
                       <button
                         type="button"
                         className="icon-btn danger"
-                        onClick={() => handleDelete(r.id)}
+                        onClick={() => void handleDelete(r.id)}
+                        {...busyProps(busy(`del:${r.id}`))}
                         aria-label={t("history.delete")}
                       >
-                        <Icon name="trash" small />
+                        <BusyIcon busy={busy(`del:${r.id}`)} small>
+                          <Icon name="trash" small />
+                        </BusyIcon>
                       </button>
                       {expanded && groups.length > 0 ? (
                         <div className="hist-vers">
@@ -289,9 +304,12 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
                                           className="hist-ver-btn danger"
                                           aria-label={t("history.deleteVersion")}
                                           title={t("history.deleteVersion")}
-                                          onClick={() => void handleDeleteVersion(r, g.key, v.at)}
+                                          onClick={() => handleDeleteVersion(r, g.key, v.at)}
+                                          {...busyProps(busy(`ver:${vid}`))}
                                         >
-                                          <Icon name="trash" small />
+                                          <BusyIcon busy={busy(`ver:${vid}`)} small>
+                                            <Icon name="trash" small />
+                                          </BusyIcon>
                                         </button>
                                       </span>
                                     </div>
@@ -326,10 +344,13 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
             type="button"
             className="btn secondary block danger-text"
             onClick={handleClear}
+            {...busyProps(busy("clear"))}
             aria-label={t("history.clear")}
             title={t("history.clear")}
           >
-            <Icon name="trash" />
+            <BusyIcon busy={busy("clear")}>
+              <Icon name="trash" />
+            </BusyIcon>
           </button>
         ) : null}
       </div>
