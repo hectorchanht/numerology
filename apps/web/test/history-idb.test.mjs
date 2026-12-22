@@ -1,58 +1,8 @@
 // history.ts 的 IndexedDB 路径(upsert / rename / saveSection / deleteSectionVersion / list / delete / clear)。
-// 用测试内的极简 in-memory IndexedDB shim(put/get 走 structuredClone,同真 IDB 一样按值存),不加依赖。
+// 用 helpers/fakeIdb.mjs 的极简 in-memory IndexedDB shim(put/get 走 structuredClone,同真 IDB 一样按值存),不加依赖。
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-
-function req() {
-  return { result: undefined, error: null, onsuccess: null, onerror: null, onupgradeneeded: null };
-}
-const later = (fn) => setTimeout(fn, 0);
-
-function makeFakeIdb() {
-  const dbs = new Map(); // name -> Map(storeName -> Map(key -> value))
-  return {
-    dbs,
-    open(name) {
-      const r = req();
-      later(() => {
-        const isNew = !dbs.has(name);
-        if (isNew) dbs.set(name, new Map());
-        const stores = dbs.get(name);
-        const db = {
-          objectStoreNames: { contains: (s) => stores.has(s) },
-          createObjectStore: (s) => { stores.set(s, new Map()); },
-          close() {},
-          transaction(storeName) {
-            const t = { oncomplete: null, onerror: null };
-            const data = stores.get(storeName);
-            if (!data) throw new Error(`NotFoundError: ${storeName}`);
-            const op = (fn) => {
-              const q = req();
-              later(() => {
-                q.result = fn();
-                q.onsuccess?.();
-                later(() => t.oncomplete?.());
-              });
-              return q;
-            };
-            t.objectStore = () => ({
-              get: (k) => op(() => (data.has(k) ? structuredClone(data.get(k)) : undefined)),
-              getAll: () => op(() => [...data.values()].map((v) => structuredClone(v))),
-              put: (v) => op(() => { data.set(v.id, structuredClone(v)); return v.id; }),
-              delete: (k) => op(() => { data.delete(k); }),
-              clear: () => op(() => { data.clear(); }),
-            });
-            return t;
-          },
-        };
-        r.result = db;
-        if (isNew) r.onupgradeneeded?.();
-        r.onsuccess?.();
-      });
-      return r;
-    },
-  };
-}
+import { makeFakeIdb } from "./helpers/fakeIdb.mjs";
 
 const H = await import("../test-dist/history.js");
 
