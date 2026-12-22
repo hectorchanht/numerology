@@ -58,6 +58,8 @@
     "lib/cycle.ts",
     "lib/baseRate.ts",
     "lib/loreView.ts",
-    "lib/busy.tsx"
+    "lib/busy.tsx",
+    "lib/streamClient.ts",
+    "lib/modelsCache.ts"
   ]
 }
