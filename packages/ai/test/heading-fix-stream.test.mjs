@@ -11,6 +11,7 @@ import {
   generateFortuneReport,
   fixFortuneHeadings,
 } from "../dist/index.js";
+import { sseStream } from "./sse.mjs";
 
 const birth = { year: 1990, month: 3, day: 18, hour: 14, minute: 0, gender: "男" };
 const chart = castChart(birth);
@@ -21,17 +22,6 @@ const year = fortune.bazi.liuNian[0];
 function memKv() {
   const m = new Map();
   return { get: async (k) => (m.has(k) ? m.get(k) : null), put: async (k, v) => { m.set(k, v); } };
-}
-
-function sseStream(events) {
-  const enc = new TextEncoder();
-  return new ReadableStream({
-    start(c) {
-      for (const e of events) c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
-      c.enqueue(enc.encode("data: [DONE]\n\n"));
-      c.close();
-    },
-  });
 }
 
 /** 把 raw 切成固定大小的 delta(故意切在行中间,验证按行缓冲)。 */

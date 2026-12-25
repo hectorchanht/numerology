@@ -2,21 +2,11 @@ import { test} from "node:test";
 import assert from "node:assert/strict";
 import { chatStream, chatComplete} from "../dist/client.js";
 import { budgetMonthKey, BUDGET_NEURONS} from "../dist/budget.js";
+import { sseStream } from "./sse.mjs";
 
 function memKv(seed = {}) {
 const m = new Map(Object.entries(seed));
 return { get: async (k) => (m.has(k)? m.get(k): null), put: async (k, v) => { m.set(k, v);}};
-}
-
-function sseStream(events) {
-const enc = new TextEncoder();
-return new ReadableStream({
-start(c) {
-for (const e of events) c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
-c.enqueue(enc.encode("data: [DONE]\n\n"));
-c.close();
-},
-});
 }
 
 function fakeBinding(captured, chunks) {
