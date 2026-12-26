@@ -62,7 +62,7 @@ export function FortuneTimeline({ chart, visible }: { chart: ChartResult; visibl
           <button
             key={d.startYear}
             type="button"
-            className={`dy${d === now ? " now" : ""}${i === picked ? " picked" : ""}`}
+            className={`btn choice dy${d === now ? " now" : ""}${i === picked ? " picked" : ""}`}
             aria-pressed={i === picked}
             onClick={() => setPicked(i)}
           >

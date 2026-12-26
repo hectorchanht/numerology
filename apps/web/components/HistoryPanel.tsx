@@ -291,7 +291,7 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
                                       <span className="hist-ver-actions">
                                         <button
                                           type="button"
-                                          className="hist-ver-btn"
+                                          className="btn soft"
                                           aria-expanded={viewing}
                                           aria-label={viewing ? t("history.hideVersion") : t("history.viewVersion")}
                                           title={viewing ? t("history.hideVersion") : t("history.viewVersion")}
@@ -301,7 +301,7 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
                                         </button>
                                         <button
                                           type="button"
-                                          className="hist-ver-btn danger"
+                                          className="btn soft danger"
                                           aria-label={t("history.deleteVersion")}
                                           title={t("history.deleteVersion")}
                                           onClick={() => handleDeleteVersion(r, g.key, v.at)}

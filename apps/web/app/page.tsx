@@ -289,7 +289,7 @@ export default function Home() {
                 <button
                   key={id}
                   type="button"
-                  className={`four-btn${fourQ === id ? " on" : ""}`}
+                  className={`btn choice framed four-btn${fourQ === id ? " on" : ""}`}
                   aria-pressed={fourQ === id}
                   onClick={() => pickFour(id)}
                 >

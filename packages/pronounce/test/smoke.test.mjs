@@ -220,3 +220,16 @@ test("L1:所有預設國語聲 = zh-TW,粵語 zh-HK 不變", async () => {
   assert.equal(getLangLabel("zh-TW", "zht"), "普通話");
   assert.equal(getLangBadge("zh-TW"), "普");
 });
+
+// conv-677 T37 seam:長按 / 右鍵嘅語言選單必須另有睇得見嘅掣;拎走語言掣即 fail
+test("PronounceButton:多語言有可見語言掣,單語言冇", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const render = (props) => withSpeech(() => renderToStaticMarkup(createElement(PronounceButton, { text: "你好", ...props })));
+  const multi = render({ locale: "en", langs: ["en-US", "ja-JP"] });
+  const menuBtn = (multi.match(/<button\b[^>]*>/g) ?? []).filter((b) => b.includes('aria-haspopup="true"'));
+  assert.equal(menuBtn.length, 1, `應有一個語言掣: ${multi}`);
+  assert.match(menuBtn[0], /aria-label="switch language:English \(US\)"/);
+  assert.match(multi, /EN<svg/, "語言掣要有字同 ▾");
+  assert.equal((render({ langs: ["zh-HK"] }).match(/<button\b/g) ?? []).length, 1);
+});

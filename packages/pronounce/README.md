@@ -8,8 +8,9 @@ Tiny reusable **any-language** pronunciation button for any React project.
   rate / pitch / volume, explicit voice (`name`/`voiceURI`) or a custom `pickVoice` function,
   controlled or uncontrolled language selection. Nothing is hardcoded to Cantonese/Mandarin anymore.
 - **Physics micro-interactions** — Framer Motion `whileTap` spring press, dual ripple rings while playing, `AnimatePresence` icon morph.
-- **One 32px icon button** — left-click plays/stops, right-click / long-press opens a mini menu to switch language.
-  A corner badge shows the current language (粵/普/EN/JA…).
+- **One 32px icon button** — click plays/stops. With two or more `langs`, a visible language button beside it
+  (current badge + ▾, e.g. 粵/普/EN/JA…) opens the switch menu; right-click / long-press is a shortcut to the same menu.
+  With one language there is nothing to switch: a corner badge names it, no menu, no gesture.
 
 ## Install
 
@@ -84,7 +85,7 @@ import { DEFAULT_PRONOUNCE_BUTTON_OPTIONS, DEFAULT_SPEECH_OPTIONS } from "@dawn-
 | `maxSentenceLength` | `number`                           | `120`   | `speakAll` sentence cap before a new utterance starts |
 
 `PronouncePair` — one button per language side by side (default 粵 + 普), so no
-right-click / long-press is needed to reach the second voice. Use it on every Chinese
+menu is needed to reach the second voice. Use it on every Chinese
 pronounce surface (popup, dictionary, read-aloud). It takes every `PronounceButton` prop
 except the language-selection ones, plus (defaults in `DEFAULT_PRONOUNCE_PAIR_OPTIONS`):
 
@@ -141,10 +142,11 @@ Helpers: `getLangLabel(tag, locale, custom?)`, `getLangBadge(tag, custom?)`,
 
 ## Notes
 
+- 0.9.0: the language menu has its own visible button when there are two or more `langs`; a single-language button no longer opens a one-item menu.
 - 0.8.0 (breaking): the default Mandarin voice is `zh-TW` (was `zh-CN`); `ZH_CN` is replaced by `ZH_TW`. Pass `langs={["zh-HK","zh-CN"]}` to opt back into a mainland voice.
 - SSR-safe: every `window.speechSynthesis` access is behind a runtime guard; the button renders `null` when unsupported.
 - Rapid clicks cancel the previous utterance first, so it stays responsive.
-- Touch: 550ms long-press opens the language menu (non-passive listener, suppresses the native callout/menu).
+- Touch: 550ms long-press also opens the language menu when there are two or more `langs` (non-passive listener, suppresses the native callout/menu).
 
 ## License
 

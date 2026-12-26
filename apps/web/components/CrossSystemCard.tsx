@@ -63,7 +63,7 @@ export function CitePop({ cite }: { cite: CrossRow["cite"] }) {
   const { work, author, year, locator } = cite;
   return (
     <>
-      <button ref={anchorRef} type="button" className="xs-cite" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button ref={anchorRef} type="button" className="btn cite" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {t("cross.source")}
       </button>
       {open ? (

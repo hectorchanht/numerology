@@ -93,7 +93,7 @@ export function ZiweiExtras({
           <button
             key={s.name}
             type="button"
-            className={`tag${star === s.name ? " accent" : ""}`}
+            className={`btn mini${star === s.name ? " on" : ""}`}
             aria-pressed={star === s.name}
             onClick={() => setStar(star === s.name ? null : s.name)}
           >

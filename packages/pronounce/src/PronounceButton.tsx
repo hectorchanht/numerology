@@ -15,7 +15,7 @@ export type { PronounceLocale };
 
 /**
  * 單一發音圖標按鈕(32px):左鍵播放/停止(預設第一個語言),
- * 右鍵 / 長按開語言選單切換。Framer Motion 物理回饋:
+ * 多於一個語言時,旁邊有語言掣(角標字 + ▾)開選單切換;右鍵 / 長按係同一選單嘅捷徑。Framer Motion 物理回饋:
  * whileTap spring 壓縮 + 播放中雙層波紋擴散,停止即 Rest。
  *
  * 全部設定暴露給使用者:
@@ -29,10 +29,10 @@ export type { PronounceLocale };
  * 未定義時瀏覽器回退為預設值),深淺色模式皆可。
  */
 
-const SWITCH_HINT: Record<PronounceLocale, string> = {
-  zht: "右鍵 / 長按切換語言",
-  zhs: "右键 / 长按切换语言",
-  en: "right-click / long-press to switch language",
+const SWITCH_WORD: Record<PronounceLocale, string> = {
+  zht: "切換語言",
+  zhs: "切换语言",
+  en: "switch language",
 };
 
 const SPEAK_WORD: Record<PronounceLocale, string> = {
@@ -126,11 +126,14 @@ export function PronounceButton({
   const [showMenu, setShowMenu] = useState(false);
   const [hovered, setHovered] = useState<SpeechLang | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
+  const langBtnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressMenuUntil = useRef(0); // 長按已開選單:忽略隨之而來的 contextmenu
   const onLangChangeRef = useRef(onLangChange);
   onLangChangeRef.current = onLangChange;
+
+  const switchable = langList.length > 1; // 只得一個語言:冇嘢好切換,唔掛手勢、唔出選單
 
   const supported =
     typeof window !== "undefined" && "speechSynthesis" in window;
@@ -143,7 +146,7 @@ export function PronounceButton({
   // 觸控長按開選單(longPressMs,預設 550ms):non-passive 才能 preventDefault 擋住系統選單
   useEffect(() => {
     const btn = btnRef.current;
-    if (!btn) return;
+    if (!btn || !switchable) return;
     const clear = () => {
       if (longPressTimer.current) {
         clearTimeout(longPressTimer.current);
@@ -158,6 +161,7 @@ export function PronounceButton({
         setShowMenu(true);
       }, longPressMs);
     };
+    // visible-twin: packages/pronounce/src/PronounceButton.tsx "onClick: toggleMenu"
     btn.addEventListener("touchstart", onTouchStart, { passive: false });
     btn.addEventListener("touchend", clear);
     btn.addEventListener("touchmove", clear);
@@ -169,7 +173,7 @@ export function PronounceButton({
       btn.removeEventListener("touchcancel", clear);
       clear();
     };
-  }, [longPressMs]);
+  }, [longPressMs, switchable]);
 
   // 選單關閉規則:點選單/按鈕以外即關(hover 不關,讓觸控好操作)
   useEffect(() => {
@@ -177,11 +181,21 @@ export function PronounceButton({
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (btnRef.current?.contains(t)) return;
+      if (langBtnRef.current?.contains(t)) return;
       if (menuRef.current?.contains(t)) return;
       setShowMenu(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setShowMenu(false);
+      langBtnRef.current?.focus();
+    };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [showMenu]);
 
   if (!supported) return null;
@@ -203,6 +217,11 @@ export function PronounceButton({
     e.preventDefault();
     e.stopPropagation();
     if (Date.now() < suppressMenuUntil.current) return; // 長按已開過
+    setShowMenu((v) => !v);
+  };
+
+  const toggleMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
     setShowMenu((v) => !v);
   };
 
@@ -241,13 +260,15 @@ export function PronounceButton({
     );
 
   const selectedLabel = labelOf(selectedLang);
+  const switchWord = SWITCH_WORD[locale] ?? SWITCH_WORD.zht;
 
   const inner = createElement(
     "span",
     {
       style: {
         position: "relative",
-        display: "inline-block",
+        display: switchable ? "inline-flex" : "inline-block",
+        gap: 4,
         userSelect: "none",
         textAlign: "left",
       },
@@ -258,13 +279,13 @@ export function PronounceButton({
         ref: btnRef,
         type: "button",
         onClick: handlePlay,
-        onContextMenu: handleContextMenu,
+        onContextMenu: switchable ? handleContextMenu : undefined,
         // Emil Kowalski 式輕量彈性按壓(stiff physics feel)
         whileTap: { scale: 0.88 },
         transition: { type: "spring", stiffness: 400, damping: 25 },
         "aria-label": `${selectedLabel}${SPEAK_WORD[locale] ?? SPEAK_WORD.zht}`,
         "aria-pressed": isPlaying,
-        title: `${selectedLabel} · ${SWITCH_HINT[locale] ?? SWITCH_HINT.zht}`,
+        title: selectedLabel,
         style: {
           position: "relative",
           display: "flex",
@@ -369,8 +390,54 @@ export function PronounceButton({
           },
         }),
     ),
-    // 角落語言角標
-    createElement(
+    // 多語言:睇得見嘅語言掣(同長按 / 右鍵開同一選單)
+    switchable &&
+      createElement(
+        "button",
+        {
+          ref: langBtnRef,
+          type: "button",
+          onClick: toggleMenu,
+          "aria-haspopup": "true",
+          "aria-expanded": showMenu,
+          "aria-label": `${switchWord}:${selectedLabel}`,
+          title: switchWord,
+          style: {
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 2,
+            minWidth: 32,
+            height: size,
+            padding: "0 6px",
+            fontSize: 12,
+            fontWeight: 600,
+            lineHeight: 1,
+            borderRadius: "8px",
+            border: "1px solid var(--sep)",
+            backgroundColor: "var(--card-3)",
+            color: "var(--label)",
+            cursor: "pointer",
+          },
+        },
+        getLangBadge(selectedLang, langBadges),
+        createElement(
+          "svg",
+          {
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: 2.5,
+            strokeLinecap: "round",
+            strokeLinejoin: "round",
+            "aria-hidden": true,
+            style: { width: 10, height: 10, display: "block" },
+          },
+          createElement("path", { d: "M6 9l6 6 6-6" }),
+        ),
+      ),
+    // 單語言:角落語言角標
+    !switchable && createElement(
       "span",
       {
         style: {
@@ -400,7 +467,7 @@ export function PronounceButton({
       getLangBadge(selectedLang, langBadges),
     ),
     // 語言切換選單
-    showMenu &&
+    switchable && showMenu &&
       createElement(
         motion.div,
         {

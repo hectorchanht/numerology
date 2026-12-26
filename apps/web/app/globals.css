@@ -256,6 +256,23 @@ button[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
 .btn-row .btn { flex: 1; padding: 0 12px; }
 /* 報告失敗章節嘅重試按鈕:細一號,唔搶主按鈕風頭 */
 .btn.small { min-height: 38px; padding: 0 14px; font-size: 13.5px; border-radius: 11px; }
+/* 選項卡掣(四問 / 大運 / 候選時辰):外觀喺度,尺寸同排位留喺各自嘅 .four-btn / .dy / .shichen-btn */
+.btn.choice { flex-direction: column; background: var(--card); color: var(--label); border-radius: var(--radius);
+  text-align: left; white-space: normal; }
+.btn.choice.framed { border: 1px solid var(--line); }
+.btn.choice.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.btn.choice.picked { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.btn.choice.now { background: var(--label); color: var(--on-label); }
+/* 膠囊掣:soft = 行內 icon 動作(44px);mini = 細選項,揀中轉金 */
+.btn.soft { min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--fill); color: var(--accent-text);
+  font-size: 13px; font-weight: 400; }
+.btn.soft.danger { color: var(--label-2); }
+.btn.mini { min-height: 0; padding: 4px 10px; border-radius: 999px; background: var(--fill); color: var(--label-2);
+  font-size: 12px; font-weight: 400; }
+.btn.mini.on { background: var(--accent-soft); color: var(--accent-text); }
+/* 文中出處掣:底線示意可撳 */
+.btn.cite { min-height: 0; padding: 1px 2px; border-radius: 0; background: none; color: var(--accent-text);
+  font-size: 11px; font-weight: inherit; border-bottom: 1px solid var(--accent-line); cursor: help; }
 .sec-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .sec-error .notice { margin: 0; }
 .note { font-size: 13px; color: var(--label-2); margin: 10px 4px 0; line-height: 1.5; }
@@ -605,8 +622,6 @@ button.sec-h { min-height: 44px; margin: -8px 0; }
 .xs-tier, .xs-basis { padding: 1px 7px; border-radius: 999px; background: var(--fill); color: var(--label-2); white-space: nowrap; }
 .xs-tier.tier-classical { background: var(--accent-soft); color: var(--accent-text); }
 .xs-tier.tier-science { background: var(--ok-soft); color: var(--ok-text); }
-.xs-cite { font: inherit; font-size: 11px; color: var(--accent-text); background: none; border: 0; padding: 1px 2px;
-  border-bottom: 1px solid var(--accent-line); cursor: help; }
 .cy-val { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .cy-taixuan { max-width: 270px; }
 .cy-tzolkin { max-width: 420px; }
@@ -682,13 +697,10 @@ button.sec-h { min-height: 44px; margin: -8px 0; }
 
 /* ---------- 大運 ---------- */
 .dayun { gap: 8px; }
-.dy { width: 76px; min-height: 104px; border-radius: var(--radius); background: var(--card); padding: 12px 6px;
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; color: var(--label); }
+.dy { width: 76px; min-height: 104px; padding: 12px 6px; justify-content: space-between; gap: 0; font-weight: 400; }
 .dy .age { font-size: 12px; color: var(--label-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dy .gz { font-size: 24px; font-weight: 500; }
 .dy .yr { font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
-.dy.picked { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.dy.now { background: var(--label); color: var(--on-label); }
 .dy.now .age, .dy.now .yr { color: var(--on-label-2); }
 .ly .row { min-height: 52px; }
 .ly .yr { width: 46px; font-variant-numeric: tabular-nums; color: var(--label-2); font-size: 15px; }
@@ -727,8 +739,6 @@ button.sec-h { min-height: 44px; margin: -8px 0; }
 .hist-ver-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .hist-ver-meta { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--label); }
 .hist-ver-actions { display: inline-flex; gap: 6px; flex: none; }
-.hist-ver-btn { font-size: 13px; min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--fill); color: var(--accent-text); }
-.hist-ver-btn.danger { color: var(--label-2); }
 .hist-ver-body { margin-top: 8px; font-size: 15px; }
 
 /* ---------- 設定 ---------- */
@@ -754,9 +764,7 @@ textarea.prompt:focus-visible { outline: 2px solid var(--accent); }
 .chat-input input:focus-visible { outline: 2px solid var(--accent); }
 
 /* 推算時辰:候選時辰卡(橫向捲) */
-.shichen-btn { width: 128px; min-height: 88px; background: var(--card); border-radius: var(--radius); padding: 12px;
-  display: flex; flex-direction: column; gap: 2px; text-align: left; color: var(--label); }
-.shichen-btn:active:not(:disabled) { background: var(--card-2); }
+.shichen-btn { width: 128px; min-height: 88px; padding: 12px; align-items: stretch; justify-content: flex-start; gap: 2px; font-weight: 400; }
 .shichen-btn .sc-name { font-size: 17px; font-weight: 600; color: var(--accent-text); }
 .shichen-btn .sc-range { font-size: 12px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .shichen-btn .sc-soul { font-size: 12px; color: var(--label-2); white-space: normal; }
@@ -1314,10 +1322,7 @@ h1.large + .seg { margin-bottom: 12px; }
 .trend-method p { margin: 6px 0 0; }
 .trend-ask { margin-top: 12px; }
 .four-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
-.four-btn { min-height: 56px; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--line);
-  background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-align: left;
-  cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
-.four-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.four-btn { min-height: 56px; padding: 10px 12px; align-items: stretch; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 400px) { .four-grid { grid-template-columns: 1fr; } }
 .act-card { margin-bottom: 12px; max-width: 100%; overflow: hidden; }
 .act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
@@ -1331,4 +1336,4 @@ h1.large + .seg { margin-bottom: 12px; }
 .act-conclusion { margin: 12px 0 0; font-weight: 600; }
 .daily-personal { margin-bottom: 12px; border: 1px solid var(--accent-line); }
 .daily-personal .trend-now { margin-top: 6px; }
-.mic-btn.listening { background: var(--cinnabar); color: #fff; }
+.icon-btn.listening { background: var(--cinnabar); color: #fff; }

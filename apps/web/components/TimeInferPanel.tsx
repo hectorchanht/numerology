@@ -249,7 +249,7 @@ export function TimeInferPanel({ onAdopt }: { onAdopt: (input: BirthFormValue) =
       <h2 className="group-title">{t("infer.adoptHint")}</h2>
       <div className="strip">
         {candidates.map((c) => (
-          <button key={c.shichen} type="button" className="shichen-btn" onClick={() => adopt(c.hour)} disabled={busy}>
+          <button key={c.shichen} type="button" className="btn choice shichen-btn" onClick={() => adopt(c.hour)} disabled={busy}>
             <span className="sc-name">{z(c.shichen)}</span>
             <span className="sc-range">{c.range}</span>
             <span className="sc-soul">{yjT("poster.soulPalace", locale)} {c.soulBranch}·{z(c.soulMajorStars.join("")) || t("infer.emptyPalace")}</span>
