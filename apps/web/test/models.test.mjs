@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DEAD_MODELS_KV_KEY } from "@numerology/ai";
 import { fetchProviderModels, staticModelsFor } from "../test-dist/models.js";
 import { PROVIDER_META, STATIC_MODELS, FILTER_LABEL_KEYS } from "../test-dist/providerMeta.js";
 
@@ -177,11 +178,8 @@ test("models:静态回落的 :free 模型带 free:true", async () => {
 
 // —— 動態下架:KV 登記的模型在 live 列表中被濾走 ——
 test("models:KV 动态登记 + hardcode seed 在 live 列表中取并集过滤", async () => {
-  const { DEAD_MODELS_KV_KEY } = await import("../test-dist/models.js").catch(() => ({}));
-  // DEAD_MODELS_KV_KEY 由 @numerology/ai 導出;經 test-dist 的 models.js 間接取不到時直接用字面 key。
-  const key = DEAD_MODELS_KV_KEY ?? "ai-dead-models:v1";
   const kv = {
-    store: new Map([[key, JSON.stringify({ gemini: { "gemini-9.9-dead": Date.now() } })]]),
+    store: new Map([[DEAD_MODELS_KV_KEY, JSON.stringify({ gemini: { "gemini-9.9-dead": Date.now() } })]]),
     get: async function (k) { return this.store.get(k) ?? null; },
   };
   const fetchImpl = stubFetch(async () =>
