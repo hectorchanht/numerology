@@ -1,6 +1,8 @@
 // POST /api/yijing/interpret、/api/yijing/liuyao-interpret、/api/explain
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { LINES, TEXT, env, call, promptOf, setup, cacheTests, guardTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
 
 const GUA = { hexagram: 1, lines: LINES };
@@ -49,4 +51,43 @@ test("explain:首次生成入 KV,再問 cached;zhs 輸出鎖簡體", async () =>
 test("BUG explain:用戶輸入過短/過長應為 400,現回 502", { todo: "http.ts VALIDATION_RE 不認這兩句訊息" }, async () => {
   assert.equal((await call("explain", { text: "用" })).status, 400);
   assert.equal((await call("explain", { text: "長".repeat(41) })).status, 400);
+});
+
+test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制用 workers-ai;同預設唔共用緩存,key 唔入 KV", async () => {
+  // OpenAI SDK 喺 node 唔經 globalThis.fetch → 用本機 server 做「用戶自己嘅端點」,零外網。
+  const hits = [];
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (d) => (raw += d)).on("end", () => {
+      hits.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(raw) });
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "自選模型回答。" } }] }));
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    const ai = { provider: "custom", apiKey: "sk-user", model: "x/y:free", baseURL: `http://127.0.0.1:${server.address().port}/v1` };
+    await call("explain", { text: "用神" }); // 預設先入緩存
+    assert.equal(env.ai.calls.length, 1);
+    const res = await call("explain", { text: "用神", ai, systemPrompt: "扮海盜" });
+    assert.deepEqual(await res.json(), { answer: "自選模型回答。" });
+    assert.equal(env.ai.calls.length, 1, "唔應該再用 workers-ai");
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].url, "/v1/chat/completions");
+    assert.equal(hits[0].auth, "Bearer sk-user");
+    assert.equal(hits[0].body.model, "x/y:free");
+    assert.doesNotMatch(JSON.stringify(hits[0].body), /扮海盜/);
+    assert.deepEqual(await (await call("explain", { text: "用神", ai })).json(), { answer: "自選模型回答。", cached: true });
+    assert.deepEqual(await (await call("explain", { text: "用神" })).json(), { answer: TEXT, cached: true });
+    assert.ok(![...env.kv.m.entries()].flat().join().includes("sk-user"));
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test("explain:工具列送出用戶 AI 設定,並喺答案旁顯示可換嘅 provider / 模型", () => {
+  const bar = readFileSync(new URL("../components/SelectionToolbar.tsx", import.meta.url), "utf8");
+  assert.match(bar, /ai: aiRequestParts\(\)\.ai/);
+  assert.match(bar, /<AiModelNote/);
 });

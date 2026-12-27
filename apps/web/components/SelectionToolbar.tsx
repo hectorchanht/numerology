@@ -23,12 +23,14 @@ import { useLocale } from "@/lib/i18n";
 import { lookupTerm, markdownTermComponents } from "@/lib/highlightTerms";
 import { requestChatAsk, isChatAvailable } from "@/lib/chatJump";
 import { go } from "@/lib/nav";
+import { aiRequestParts } from "@/lib/aiSettings";
+import { AiModelNote } from "@/components/AiModelNote";
 
 /* ── 選詞浮動工具列 ─────────────────────────────────────────────
  * 全域監聽文字選取(≥2 字):在選區上方彈出工具列 —
  * [朗讀 廣東話] [朗讀 普通話] [AI 解釋 icon] [釋義 icon(術語才有)]。
  * - 朗讀:零成本裝置端 TTS(@dawn-studio/pronounce)。
- * - AI 解釋:POST /api/explain(走 $2 預算守衛 + KV 緩存),原地 popover 顯示答案,
+ * - AI 解釋:POST /api/explain(用戶自選 provider/模型;預設 Workers AI 走 $2 預算守衛 + KV 緩存),原地 popover 顯示答案,
  *   可一鍵跳去 AI Chat 深入問(主 app 有命盤時才顯示)。
  * - 釋義:命中術語表即顯示一句釋義,免 AI。
  * 定位經 floating-ui:flip + shift 保證永不超出 viewport(POPUP POSITIONING RULE)。
@@ -126,6 +128,7 @@ export function SelectionToolbar() {
   const { refs, floatingStyles } = useFloating({
     placement: "top",
     strategy: "fixed",
+    transform: false, // 卡內仲有 fixed 嘅模型選單;transform 會令佢被 overflow 裁走
     middleware: [offset(10), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
@@ -208,7 +211,7 @@ export function SelectionToolbar() {
     fetch("/api/explain", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: sel.text, locale, ...(regen ? { fresh: true } : {}) }),
+      body: JSON.stringify({ text: sel.text, locale, ai: aiRequestParts().ai, ...(regen ? { fresh: true } : {}) }),
     })
       .then(async (r) => {
         const d = (await r.json().catch(() => ({}))) as {
@@ -341,7 +344,9 @@ export function SelectionToolbar() {
       ref={refs.setFloating}
       data-select-ui
       style={{ ...CARD_STYLE, ...floatingStyles }}
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); // 自訂模型名輸入框要可以聚焦
+      }}
       role="dialog"
       aria-label={title}
     >
@@ -387,16 +392,19 @@ export function SelectionToolbar() {
           <span>{termDef?.[locale] ?? termDef?.zht}</span>
         )}
       </div>
-      {isExplain && !loading && !err && answer ? (
+      {isExplain && !loading && (err || answer) ? (
         <div
           style={{
             display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
             gap: 8,
             padding: "8px 12px",
             borderTop: "1px solid var(--sep)",
           }}
         >
-          {canJump ? (
+          <AiModelNote style={{ flexBasis: "100%" }} />
+          {canJump && !err ? (
             <button
               type="button"
               onClick={jumpToChat}
@@ -412,7 +420,7 @@ export function SelectionToolbar() {
               {t("select.jumpChat")}
             </button>
           ) : null}
-          <button
+          {err ? null : <button
             type="button"
             onClick={copyAnswer} /* design-lint: skip T28 — 本機剪貼簿寫入,即時完成,已有 ✓ icon 回饋;冇網絡請求 */
             aria-label={copied ? t("select.copied") : t("select.copy")}
@@ -420,7 +428,7 @@ export function SelectionToolbar() {
             style={{ ...BTN_STYLE, color: "var(--label-2)" }}
           >
             <Icon name={copied ? "check" : "copy"} small />
-          </button>
+          </button>}
           <button
             type="button"
             onClick={() => setRegen((n) => n + 1)}

@@ -1,10 +1,11 @@
-import { chatComplete, type ProviderOptions } from "@numerology/ai";
+import { chatComplete } from "@numerology/ai";
 import { ensureEnv } from "@/lib/env";
 import { errorResponse } from "@/lib/http";
 import { getServerAiBindings } from "@/lib/aiBinding";
 import { sha256hex } from "@/lib/hash";
 import { AI_CACHE_TTL_SECONDS, type KvLike } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
+import { explainAi, explainCacheSeed } from "@/lib/explain";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
@@ -21,14 +22,15 @@ const SYS: Record<string, string> = {
 
 /**
  * POST /api/explain — 選詞 AI 解釋(短答案,非流式)。
- * 強制走 Workers AI,與報告路由共用同一個 $2/月 KV 預算守衛
+ * 用戶可選 provider(請求體 `ai`,見 aiRequestParts());冇帶就默認 Workers AI,
+ * 與報告路由共用同一個 $2/月 KV 預算守衛
  * (超支 → 乾淨 JSON 429,不燒錢);命中 KV 緩存則零消耗。
  * 選取文字限 2–40 字,防止濫用。
  */
 export async function POST(req: Request): Promise<Response> {
   try {
     await ensureEnv();
-    const body = (await req.json()) as { text?: unknown; locale?: unknown; fresh?: unknown };
+    const body = (await req.json()) as { text?: unknown; locale?: unknown; fresh?: unknown; ai?: unknown };
     const text = typeof body.text === "string" ? body.text.trim() : "";
     const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
     if (!text || text.length < 2) throw new Error("請選取至少兩個字");
@@ -37,7 +39,7 @@ export async function POST(req: Request): Promise<Response> {
     // 字形鎖:寫緩存前轉;命中亦再鎖一次(冪等,修正舊緩存)。純 CPU,零 AI 調用。
     const lock = (await scriptLocker(locale)) ?? ((s: string) => s);
     const kv = (getServerAiBindings()?.kv ?? null) as KvLike | null;
-    const cacheKey = `explain:1:${await sha256hex(`${PROMPT_VERSION}|${locale}|${text}`)}`;
+    const cacheKey = `explain:1:${await sha256hex(explainCacheSeed(PROMPT_VERSION, locale, text, body))}`;
     // fresh = 用戶撳「重新生成」:唔讀舊答案,新答案照寫入覆蓋。
     if (kv && body.fresh !== true) {
       try {
@@ -48,10 +50,6 @@ export async function POST(req: Request): Promise<Response> {
       }
     }
 
-    const ai: ProviderOptions = {
-      provider: "workers-ai",
-      aiBinding: getServerAiBindings() ?? undefined,
-    };
     const { text: answer } = await chatComplete(
       {
         kind: "chat",
@@ -59,7 +57,7 @@ export async function POST(req: Request): Promise<Response> {
         system: [{ text: SYS[locale] ?? SYS.zht }],
         messages: [{ role: "user", content: `解釋「${text}」是什麼意思。` }],
       },
-      ai,
+      explainAi(body),
     );
     const out = lock(answer.trim());
     if (kv && out) {
