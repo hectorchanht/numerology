@@ -30,6 +30,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     await send("Page.enable");
     await send("Runtime.enable");
+    await send("Network.enable");
+    b.on("Runtime.exceptionThrown", (p) => console.log("PAGE EXCEPTION", (p.exceptionDetails.exception?.description || p.exceptionDetails.text || "").slice(0, 400)));
+    b.on("Network.responseReceived", (p) => { if (p.response.status >= 400) console.log("HTTP", p.response.status, p.response.url); });
     const saved = JSON.stringify({ baseURL: "", systemPrompt: "", ...mode.ai });
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `if(!localStorage.getItem("mingli.ai.v1"))localStorage.setItem("mingli.ai.v1",${JSON.stringify(saved)})`,
