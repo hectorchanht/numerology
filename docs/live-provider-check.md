@@ -16,4 +16,4 @@ Second argument: base URL. Third: a screenshot path. Exit code 0 is a pass.
 
 ## Where server credentials may go
 
-The Mac Access token and the server's env API keys go only to a provider's built-in base URL (for `custom`, the server's own `AI_BASE_URL`). A base URL from the request gets only the key from the request. `resolveDef` in `packages/ai/src/provider.ts` decides this for the AI routes and `fetchProviderModels` in `apps/web/lib/models.ts` for `/api/models`. Tests: `packages/ai/test/credential-scope.test.mjs`, `credentialTests` in `apps/web/test/helpers/aiRouteSuite.mjs`.
+The Mac Access token and the server's env API keys go only to a provider's built-in base URL (for `custom`, the server's own `AI_BASE_URL`). A base URL from the request gets only the key from the request. `resolveDef` in `packages/ai/src/provider.ts` decides this for the AI routes and `fetchProviderModels` in `apps/web/lib/models.ts` for `/api/models`. Tests: `packages/ai/test/server-key-scope.test.mjs`, `credentialTests` in `apps/web/test/helpers/aiRouteSuite.mjs`.
