@@ -3,6 +3,7 @@ import {
   deadModelIds,
   normDeadModelId,
   readDeadModels,
+  sameBaseUrl,
 } from "@numerology/ai";
 import { filterRetired, isMacProvider } from "./providerMeta.js";
 
@@ -79,7 +80,7 @@ export interface FetchProviderModelsOpts {
   fetchImpl?: FetchLike;
   /** 服務端 KV(讀動態下架登記用);缺省則只濾 hardcode seed。 */
   kv?: unknown;
-  /** 服務端注入的額外請求頭(如 Mac provider 的 Access service token)。 */
+  /** 服務端注入的額外請求頭(如 Mac provider 的 Access service token);只送內建端點。 */
   accessHeaders?: Record<string, string>;
 }
 
@@ -157,18 +158,22 @@ export async function fetchProviderModels(
     return { provider: name, source: "static", models: toEntries(STATIC_MODELS[name] ?? []) };
   }
 
-  if (name === "mac-llm" && !(opts.baseUrl && opts.baseUrl.trim())) {
+  // 請求方自帶 baseUrl → 服務端的 Access token 不可跟去(規則同 provider.ts 的 resolveDef)。
+  const wanted = opts.baseUrl?.trim();
+  const callerEndpoint = !!wanted && !sameBaseUrl(wanted, MODELS_BASE_URL[name]);
+
+  if (name === "mac-llm" && !callerEndpoint) {
     return fetchMacModels(opts);
   }
 
-  const baseURL = (opts.baseUrl?.trim() || MODELS_BASE_URL[name] || "").replace(/\/+$/, "");
+  const baseURL = ((callerEndpoint ? wanted : MODELS_BASE_URL[name]) || "").replace(/\/+$/, "");
   if (!baseURL) {
     return { provider: name, source: "static", models: toEntries(STATIC_MODELS[name] ?? []) };
   }
 
   const headers: Record<string, string> = {};
   if (opts.key?.trim()) headers.Authorization = `Bearer ${opts.key.trim()}`;
-  if (opts.accessHeaders) Object.assign(headers, opts.accessHeaders);
+  if (opts.accessHeaders && !callerEndpoint) Object.assign(headers, opts.accessHeaders);
   const isMac = isMacProvider(name);
   const offlineFallback = (): ModelsResult => ({
     provider: name,

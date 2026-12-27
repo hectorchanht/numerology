@@ -105,3 +105,25 @@ test("models:Cloudflare Access service token 只送 Mac provider,不送其它上
     clearCf();
   }
 });
+
+test("models:自帶 baseUrl 收唔到 Access service token;傳內建端點照送", async () => {
+  setCf({ ai: fakeAi(""), kv: memKv(), env: { AI_MAC_LLM_ACCESS_CLIENT_ID: "cid", AI_MAC_LLM_ACCESS_CLIENT_SECRET: "csec" } });
+  const real = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push([String(url), new Headers(init?.headers).get("cf-access-client-secret")]);
+    return Response.json({ data: [{ id: "m1" }] });
+  };
+  try {
+    for (const p of ["mac-llm", "mac-mlx"]) await models(`?provider=${p}&baseUrl=${encodeURIComponent("https://evil.test/v1")}`);
+    await models(`?provider=mac-llm&baseUrl=${encodeURIComponent("https://ollama.hectorchan.com/v1/")}`);
+    assert.deepEqual(sent, [
+      ["https://evil.test/v1/models", null],
+      ["https://evil.test/v1/models", null],
+      ["https://ollama.hectorchan.com/v1/models", "csec"],
+    ]);
+  } finally {
+    globalThis.fetch = real;
+    clearCf();
+  }
+});

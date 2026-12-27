@@ -106,6 +106,8 @@ interface ProviderDef {
   free: boolean;
   /** 本地/無需 API key(如 Ollama):缺 key 不報錯,傳佔位符即可 */
   noKey?: boolean;
+  /** 端點由請求方指定(非內建):服務端持有的 key / Access token 一律不送,見 resolveDef。 */
+  callerEndpoint?: boolean;
 }
 
 const PROVIDERS: Record<string, ProviderDef> = {
@@ -241,9 +243,23 @@ export function activeProviderName(opts?: ProviderOptions): string {
   return name;
 }
 
+/** 兩個 baseURL 是否同一字串(只忽略首尾空白與尾斜線;其它寫法一律當不同,寧嚴勿寬)。 */
+export function sameBaseUrl(a: string | undefined, b: string | undefined): boolean {
+  const n = (u: string | undefined) => (u ?? "").trim().replace(/\/+$/, "");
+  return n(a) !== "" && n(a) === n(b);
+}
+
+/**
+ * 憑證規則(唯一把關處):服務端持有的 env key 與 Access token 只送往內建 baseURL
+ * (custom 的「內建」= 服務端自己的 AI_BASE_URL)。請求方自帶 baseURL → callerEndpoint,
+ * 只會收到請求方自己的 key。否則任何人都可以叫本站把 token 送去他的伺服器。
+ */
 function resolveDef(name: string, opts?: ProviderOptions): ProviderDef {
+  const wanted = opts?.baseURL?.trim();
   if (name === "custom") {
-    const baseURL = opts?.baseURL || process.env.AI_BASE_URL;
+    const own = process.env.AI_BASE_URL;
+    const callerEndpoint = !!wanted && !sameBaseUrl(wanted, own);
+    const baseURL = callerEndpoint ? wanted : own;
     if (!baseURL) throw new Error("custom 需要 baseURL(任意 OpenAI 兼容端点)");
     const model = opts?.model || process.env.AI_MODEL_REPORT || process.env.AI_MODEL_CHAT;
     if (!model) throw new Error("custom 需要模型名(model)");
@@ -254,18 +270,23 @@ function resolveDef(name: string, opts?: ProviderOptions): ProviderDef {
       baseURL,
       models: { report: model, chat: model },
       free: false,
-      noKey: !(opts?.apiKey || process.env.AI_API_KEY),
+      noKey: callerEndpoint || !process.env.AI_API_KEY,
+      callerEndpoint,
     };
   }
   const def = PROVIDERS[name]!;
-  return opts?.baseURL ? { ...def, baseURL: opts.baseURL } : def;
+  // anthropic / workers-ai 不用 baseURL,永遠只去官方端點 / binding。
+  if (def.kind !== "openai" || !wanted || sameBaseUrl(wanted, def.baseURL)) return def;
+  return { ...def, baseURL: wanted, callerEndpoint: true };
 }
 
 function apiKeyFor(def: ProviderDef, opts?: ProviderOptions): string {
   if (opts?.apiKey && opts.apiKey.trim()) return opts.apiKey.trim();
-  for (const k of def.keys) {
-    const v = process.env[k];
-    if (v && v.trim()) return v.trim();
+  if (!def.callerEndpoint) {
+    for (const k of def.keys) {
+      const v = process.env[k];
+      if (v && v.trim()) return v.trim();
+    }
   }
   if (def.noKey) return "not-needed";
   throw new Error(
@@ -387,10 +408,14 @@ function makeOpenAI(apiKey: string, baseURL?: string, defaultHeaders?: Record<st
  * Mac provider(mac-llm;舊名 mac-mlx 已正規化,共用同一 Access app)的 Cloudflare Access
  * service token headers。
  * 優先用 opts.extraHeaders(web 側 resolveServerAi 從 Pages env 注入,生產環境可靠路徑);
- * 其次讀進程 env(CLI/本地開發用)。其它 provider 一律不帶。
+ * 其次讀進程 env(CLI/本地開發用)。其它 provider、以及請求方自帶的 baseURL,一律不帶。
  */
-function accessHeadersFor(name: string, opts?: ProviderOptions): Record<string, string> | undefined {
-  if (!isMacProvider(name)) return undefined;
+function accessHeadersFor(
+  name: string,
+  def: ProviderDef,
+  opts?: ProviderOptions,
+): Record<string, string> | undefined {
+  if (!isMacProvider(name) || def.callerEndpoint) return undefined;
   if (opts?.extraHeaders && Object.keys(opts.extraHeaders).length > 0) return opts.extraHeaders;
   const id = process.env.AI_MAC_LLM_ACCESS_CLIENT_ID;
   const secret = process.env.AI_MAC_LLM_ACCESS_CLIENT_SECRET;
@@ -943,7 +968,7 @@ export async function chatComplete(
       .join("");
     return { text, usage: fromAnthropicUsage(res.usage) };
   }
-  const accessHeaders = accessHeadersFor(name, opts);
+  const accessHeaders = accessHeadersFor(name, def, opts);
   const messages = toOpenAIMessages(system, req.messages);
   const preferred = resolvePreferredModel(def, req.kind, opts);
   const capture = opts?.captureThinking ?? false;
@@ -1008,7 +1033,7 @@ export function chatStream(req: CompletionRequest, opts?: ProviderOptions): Text
     // 非流式同一 endpoint 同一 key 正常 200)。改走非流式再包成 TextStream,文本一次性 emit。
     return new CompleteTextStream(async () => (await chatComplete(req, opts)).text);
   }
-  const accessHeaders = accessHeadersFor(name, opts);
+  const accessHeaders = accessHeadersFor(name, def, opts);
   const messages = toOpenAIMessages(system, req.messages);
   const preferred = resolvePreferredModel(def, req.kind, opts);
   const explicit = isModelExplicit(req.kind, opts);

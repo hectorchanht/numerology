@@ -39,6 +39,7 @@ export function resolveServerAi(body: unknown): ProviderOptions | undefined {
   if (bindings) opts.aiBinding = bindings;
   // Mac provider(mac-llm;舊名 mac-mlx 亦認):附上 Cloudflare Access
   // service token headers(僅服務端 env,絕不來自請求體)。
+  // 請求體的 baseURL 若非內建端點,provider 層(resolveDef)會丟棄這些 headers。
   if (opts.provider && isMacProvider(opts.provider)) {
     const h = getMacLlmAccessHeaders();
     if (h) opts.extraHeaders = h;

@@ -19,6 +19,7 @@ export {
   providerSummary,
   listProviders,
   providerBaseUrl,
+  sameBaseUrl,
   providerNeedsKey,
   applyCustomPrompt,
   type Usage,

@@ -70,6 +70,7 @@ export function cacheTests(name, body) {
 
 /** 所有 AI 路由。 */
 export function guardTests(name, body) {
+  credentialTests(name, body);
   test(`${name}:預算用盡 → 429 + AI_BUDGET,完全不調 AI`, async () => {
     use(TEXT, { [budgetMonthKey()]: String(BUDGET_NEURONS) });
     const res = await call(name, body);
@@ -160,6 +161,47 @@ export function macThinkingTests(name, body, { cached = true } = {}) {
       await env.cf.settle();
       assert.equal(env.kv.keys("aicache:").length, 0);
     } finally {
+      server.close();
+      server.closeAllConnections();
+    }
+  });
+}
+
+/** 請求體自帶 baseURL:服務端的 Access token 與 env key 不可跟去。 */
+export function credentialTests(name, body) {
+  test(`${name}:自帶 baseURL 收唔到 Mac Access token 同服務端 env key`, async () => {
+    const seen = [];
+    const server = createServer((req, res) => {
+      seen.push(JSON.stringify(req.headers));
+      let raw = "";
+      req.on("data", (d) => (raw += d)).on("end", () => {
+        const stream = JSON.parse(raw).stream === true;
+        res.writeHead(200, { "Content-Type": stream ? "text/event-stream" : "application/json" });
+        res.end(
+          stream
+            ? 'data: {"choices":[{"index":0,"delta":{"content":"好。"}}]}\n\ndata: [DONE]\n\n'
+            : '{"choices":[{"message":{"content":"好。"}}]}',
+        );
+      });
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    process.env.GROQ_API_KEY = "srv-groq";
+    env.cf = setCf({
+      ai: env.ai,
+      kv: env.kv,
+      env: { AI_MAC_LLM_ACCESS_CLIENT_ID: "srv-id", AI_MAC_LLM_ACCESS_CLIENT_SECRET: "srv-secret" },
+    });
+    try {
+      const baseURL = `http://127.0.0.1:${server.address().port}/v1`;
+      const mac = await call(name, { ...body, ai: { provider: "mac-llm", model: "m", baseURL } });
+      await mac.text();
+      assert.ok(seen.length > 0, "請求應到達自帶 baseURL");
+      const groq = await call(name, { ...body, ai: { provider: "groq", model: "m", baseURL } });
+      await groq.text();
+      assert.equal(groq.status, 424);
+      assert.doesNotMatch(seen.join(), /srv-|cf-access/i);
+    } finally {
+      delete process.env.GROQ_API_KEY;
       server.close();
       server.closeAllConnections();
     }

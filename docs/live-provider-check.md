@@ -13,3 +13,7 @@ Second argument: base URL. Third: a screenshot path. Exit code 0 is a pass.
 - Check the custom domain (the default), not only `pages.dev`. Cloudflare replaces the body of a 502 on the custom domain and leaves it alone on `pages.dev`.
 - `mac` fails with 403 on branch previews: the Access secret is set for production only.
 - `badkey` uses an invalid key, so it costs nothing. The yijing answer is not requested from Workers AI in any mode.
+
+## Where server credentials may go
+
+The Mac Access token and the server's env API keys go only to a provider's built-in base URL (for `custom`, the server's own `AI_BASE_URL`). A base URL from the request gets only the key from the request. `resolveDef` in `packages/ai/src/provider.ts` decides this for the AI routes and `fetchProviderModels` in `apps/web/lib/models.ts` for `/api/models`. Tests: `packages/ai/test/credential-scope.test.mjs`, `credentialTests` in `apps/web/test/helpers/aiRouteSuite.mjs`.
