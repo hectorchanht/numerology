@@ -56,13 +56,17 @@ function emit(src) {
 }
 
 /** 載入 app/api/<name>/route.ts,返回其 exports。 */
-export async function loadRoute(name) {
+export const loadRoute = (name) => load(join("app/api", name, "route.ts"));
+/** 載入 lib/<name>.ts(引用 Cloudflare binding 嘅 lib,test-dist 直接 import 會失敗)。 */
+export const loadLib = (name) => load(join("lib", `${name}.ts`));
+
+async function load(file) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(
     STUB,
     `export function getRequestContext() { const c = globalThis.__testCf; if (!c) throw new Error("no request context"); return c; }\n`,
   );
-  return import(pathToFileURL(emit(join(WEB, "app/api", name, "route.ts"))).href);
+  return import(pathToFileURL(emit(join(WEB, file))).href);
 }
 
 export function memKv(seed = {}) {

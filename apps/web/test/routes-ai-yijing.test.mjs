@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { loadLib } from "./helpers/loadRoute.mjs";
 import { LINES, TEXT, env, call, promptOf, setup, cacheTests, guardTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
 
 const GUA = { hexagram: 1, lines: LINES };
@@ -90,4 +91,21 @@ test("explain:工具列送出用戶 AI 設定,並喺答案旁顯示可換嘅 pro
   const bar = readFileSync(new URL("../components/SelectionToolbar.tsx", import.meta.url), "utf8");
   assert.match(bar, /ai: aiRequestParts\(\)\.ai/);
   assert.match(bar, /<AiModelNote/);
+});
+
+test("explain:Mac 推理模型 → 思考分流,只留答案;諗到撞頂冇答案 → 報錯而唔係顯示思考", async () => {
+  const { explainAi, explainAnswer, explainMaxTokens } = await loadLib("explain");
+  const mac = explainAi({ ai: { provider: "mac-llm", model: "qwen3:30b" } });
+  assert.equal(mac.captureThinking, true);
+  assert.ok(explainMaxTokens(mac) > explainMaxTokens(explainAi({})));
+  assert.equal(explainAi({ ai: { provider: "glm" } }).captureThinking, undefined);
+  assert.equal(explainAnswer("<think>用戶要求解釋…</think>\n用神即係…"), "用神即係…");
+  assert.equal(explainAnswer(" 冇思考 "), "冇思考");
+  assert.throws(() => explainAnswer("<think>首先,用戶要求…"), /未能/);
+});
+
+test("explain route 用埋以上三個 helper", () => {
+  const route = readFileSync(new URL("../app/api/explain/route.ts", import.meta.url), "utf8");
+  assert.match(route, /maxTokens: explainMaxTokens\(ai\)/);
+  assert.match(route, /explainAnswer\(answer\)/);
 });

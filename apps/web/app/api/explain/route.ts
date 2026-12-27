@@ -5,7 +5,7 @@ import { getServerAiBindings } from "@/lib/aiBinding";
 import { sha256hex } from "@/lib/hash";
 import { AI_CACHE_TTL_SECONDS, type KvLike } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
-import { explainAi, explainCacheSeed } from "@/lib/explain";
+import { explainAi, explainAnswer, explainCacheSeed, explainMaxTokens } from "@/lib/explain";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
@@ -50,16 +50,17 @@ export async function POST(req: Request): Promise<Response> {
       }
     }
 
+    const ai = explainAi(body);
     const { text: answer } = await chatComplete(
       {
         kind: "chat",
-        maxTokens: 400,
+        maxTokens: explainMaxTokens(ai),
         system: [{ text: SYS[locale] ?? SYS.zht }],
         messages: [{ role: "user", content: `解釋「${text}」是什麼意思。` }],
       },
-      explainAi(body),
+      ai,
     );
-    const out = lock(answer.trim());
+    const out = lock(explainAnswer(answer));
     if (kv && out) {
       try {
         await kv.put(cacheKey, out, { expirationTtl: AI_CACHE_TTL_SECONDS });
