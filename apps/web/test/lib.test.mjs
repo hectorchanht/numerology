@@ -27,7 +27,7 @@ test("http:输入错误 → 400,未知 provider → 400", () => {
   assert.equal(classifyError(new Error("字段 year 必须为整数(收到 1990.5)")).status, 400);
 });
 
-test("http:AI 上游错误 → 502 且透出真实消息(REAL-ERROR RULE)", () => {
+test("http:AI 上游错误 → 424 且透出真实消息(REAL-ERROR RULE)", () => {
   const cases = [
     [new Error("缺少 智谱 GLM-4-Flash(免费) 的 API key。请在设置里填入"), "API key"],
     [Object.assign(new Error("Rate limit reached"), { status: 429 }), "Rate limit reached"],
@@ -45,11 +45,11 @@ test("http:AI 上游错误 → 502 且透出真实消息(REAL-ERROR RULE)", () =
   ];
   for (const [err, want] of cases) {
     const c = classifyError(err, "ai");
-    assert.equal(c.status, 502, `${err.message} 应为 502`);
-    assert.ok(c.message.includes(want), `502 信息应透出真实消息(含「${want}」): ${c.message}`);
+    assert.equal(c.status, 424, `${err.message} 应为 424`);
+    assert.ok(c.message.includes(want), `424 信息应透出真实消息(含「${want}」): ${c.message}`);
   }
-  // AI 階段未知錯誤兜底 502;輸入階段未知錯誤保持 400。消息均為原樣。
-  assert.equal(classifyError(new Error("mystery"), "ai").status, 502);
+  // AI 階段未知錯誤兜底 424;輸入階段未知錯誤保持 400。消息均為原樣。
+  assert.equal(classifyError(new Error("mystery"), "ai").status, 424);
   assert.equal(classifyError(new Error("mystery"), "ai").message, "mystery");
   assert.equal(classifyError(new Error("mystery"), "input").status, 400);
 });
@@ -57,7 +57,7 @@ test("http:AI 上游错误 → 502 且透出真实消息(REAL-ERROR RULE)", () =
 test("http:超长真实消息截断但不改写", () => {
   const long = "x".repeat(2000);
   const c = classifyError(Object.assign(new Error(long), { status: 502 }), "ai");
-  assert.equal(c.status, 502);
+  assert.equal(c.status, 424);
   assert.ok(c.message.length <= 1501, `应截断: ${c.message.length}`);
   assert.ok(c.message.startsWith("x".repeat(100)));
 });
@@ -68,14 +68,14 @@ test("http:预算耗尽 → 429 且去掉内部标记", () => {
   assert.equal(c.status, 429);
   assert.ok(!c.message.includes("AI_BUDGET_EXCEEDED"), "内部标记不应暴露给用户");
   assert.ok(c.message.includes("用量已達上限"));
-  // 普通 429 限流仍走 502
+  // 普通 429 限流仍走 424
   const rl = Object.assign(new Error("Rate limit reached"), { status: 429 });
-  assert.equal(classifyError(rl, "ai").status, 502);
+  assert.equal(classifyError(rl, "ai").status, 424);
 });
 
-test("http:binding 未配置 → 502 但保留原消息", () => {
+test("http:binding 未配置 → 424 但保留原消息", () => {
   const c = classifyError(new Error("Workers AI binding 未配置:请在 Cloudflare Pages 添加 AI binding"), "ai");
-  assert.equal(c.status, 502);
+  assert.equal(c.status, 424);
   assert.ok(c.message.includes("binding 未配置"));
 });
 

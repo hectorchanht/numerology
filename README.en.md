@@ -91,7 +91,7 @@ Chart casting costs nothing and needs no key; only **AI interpretation / chat** 
 | provider | cost | needs key | notes |
 |----------|------|-----------|-------|
 | `workers-ai` (default) | **free** | **no** | Cloudflare Workers AI, $2/month budget cap; default model writes Traditional Chinese most reliably |
-| `pollinations` | **free** | no | keyless out of the box; anonymous tier is rate-limited with shorter output |
+| `pollinations` | **free** | no | keyless out of the box; local / CLI only: the anonymous tier answers one request at a time per IP, so it fails from Cloudflare and is not in the web picker |
 | `glm` | free tier | yes | Zhipu GLM, strong Chinese: [open.bigmodel.cn](https://open.bigmodel.cn/) |
 | `gemini` | free tier | yes | [aistudio.google.com](https://aistudio.google.com/apikey) |
 | `groq` | free | yes | extremely fast: [console.groq.com](https://console.groq.com/keys) |

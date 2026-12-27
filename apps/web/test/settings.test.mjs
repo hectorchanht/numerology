@@ -26,6 +26,13 @@ test("migrateAiSettings:旧版单 apiKey 归到当时选中的 provider 名下",
   assert.equal(out.provider, "openrouter");
 });
 
+test("migrateAiSettings:已移出选单的 pollinations → 预设 provider,key 仍归 pollinations", () => {
+  const out = migrateAiSettings({ provider: "pollinations", model: "openai", apiKey: "sk_p" });
+  assert.equal(out.provider, DEFAULT_AI.provider);
+  assert.equal(out.model, "");
+  assert.deepEqual(out.keys, { pollinations: "sk_p" });
+});
+
 test("migrateAiSettings:新版 keys 原样保留,旧 apiKey 不再顶替", () => {
   const out = migrateAiSettings({
     provider: "glm",

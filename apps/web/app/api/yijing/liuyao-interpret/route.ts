@@ -10,13 +10,14 @@ import { scriptLocker } from "@/lib/script";
 import { sha256hex } from "@/lib/hash";
 import { getServerAiBindings, getWaitUntil } from "@/lib/aiBinding";
 import { resolveServerAi } from "@/lib/aiOpts";
+import { answerMaxTokens, withMacThinking } from "@/lib/macThinking";
 import { buildLiuyaoUserText, liuyaoSystemPrompt } from "@/lib/liuyaoPrompt";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-/** prompt 版本:改 prompt 即換緩存鍵,不串味。v2:加斷卦要點 primer。 */
-const PROMPT_VERSION = "liuyao-interpret/v2";
+/** prompt 版本:改 prompt 即換緩存鍵,不串味。v2:加斷卦要點 primer。 v3:Mac 模型捕捉思考,舊緩存有規劃獨白。 */
+const PROMPT_VERSION = "liuyao-interpret/v3";
 
 /**
  * POST /api/yijing/liuyao-interpret — 六爻納甲 AI 解讀。
@@ -61,7 +62,7 @@ export async function POST(req: Request): Promise<Response> {
     const bian = cast.changed ? getHexagram(cast.changed) : undefined;
 
     // 用戶 AI 設定(BYOK):冇帶 → 默認 Workers AI(同以前一樣)
-    const ai = resolveServerAi(body);
+    const ai = withMacThinking(resolveServerAi(body));
     const kv = (getServerAiBindings()?.kv ?? null) as KvLike | null;
     const userText = buildLiuyaoUserText({
       benName: `${ben.symbol} ${ben.name}`,
@@ -86,7 +87,7 @@ export async function POST(req: Request): Promise<Response> {
           {
             system: [{ text: liuyaoSystemPrompt() }],
             messages: [{ role: "user", content: userText }],
-            maxTokens: 900,
+            maxTokens: answerMaxTokens(ai, 900),
             kind: "chat",
           },
           ai,

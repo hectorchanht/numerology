@@ -1,6 +1,7 @@
 import type { TextStream } from "@numerology/ai";
 import { sha256hex } from "./hash.js";
 import { lockTextStream } from "./script.js";
+import { splitThinking } from "./thinking.js";
 
 /**
  * AI 響應服務端緩存(省 Workers AI 預算)。
@@ -11,7 +12,7 @@ import { lockTextStream } from "./script.js";
  *   命盤是出生輸入的確定性函數,故同一輸入+同一配置 → 同一響應,可安全複用。
  *   `promptHash` 覆蓋用戶自定義人設:改了人設 → 鍵不同 → 不會串味。
  * - 只緩存**完整成功**的響應:流式 tee 累積全文,finalMessage 成功 resolve 後才
- *   經 waitUntil 寫入;出錯/截斷/空文本一律不寫。
+ *   經 waitUntil 寫入;出錯/截斷/空文本/只有思考冇正文一律不寫。
  * - 不緩存 chat / infer-time(對話型,歷史相關,命中率極低)。
  */
 
@@ -111,7 +112,7 @@ export async function prepareCachedStream(
         waitUntil(
           stream.finalMessage().then(
             async () => {
-              if (acc.text.trim()) {
+              if (splitThinking(acc.text).content.trim()) {
                 try {
                   await kv.put(key, acc.text, { expirationTtl: AI_CACHE_TTL_SECONDS });
                 } catch {

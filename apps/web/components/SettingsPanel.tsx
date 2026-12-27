@@ -213,7 +213,7 @@ export function SettingsPanel() {
           <span className="badge">{t(COST_LABEL_KEYS[meta.cost])}</span>
         </div>
 
-        {meta.needsKey || meta.optionalKey ? (
+        {meta.needsKey ? (
           <label className="row plain" htmlFor="key">
             <Icon name="key" className="ic" />
             <input

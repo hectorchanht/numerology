@@ -47,6 +47,7 @@
     "lib/quoteRef.tsx",
     "lib/tldr.ts",
     "lib/thinking.ts",
+    "lib/macThinking.ts",
     "lib/dragScroll.ts",
     "lib/fortuneBlocks.ts",
     "lib/busy.tsx",

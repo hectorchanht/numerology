@@ -1,7 +1,8 @@
 // 覆盖客户端流式读取 streamPost 与模型列表缓存 modelsCache(此前无测试)。
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { streamPost } from "../test-dist/streamClient.js";
+import { readFileSync } from "node:fs";
+import { streamAnswer, streamPost } from "../test-dist/streamClient.js";
 import { readModelsCache, writeModelsCache, clearModelsCache } from "../test-dist/modelsCache.js";
 
 const realFetch = globalThis.fetch;
@@ -107,4 +108,32 @@ test("modelsCache:无 window(SSR)时读写清均静默", () => {
   assert.equal(readModelsCache("openrouter"), null);
   assert.doesNotThrow(() => writeModelsCache("openrouter", [], "live"));
   assert.doesNotThrow(() => clearModelsCache());
+});
+
+test("streamAnswer:諗緊時交空字串,之後只交正文;從頭到尾唔會漏思考", async () => {
+  const enc = new TextEncoder();
+  globalThis.fetch = async () => bytesResponse(["<think>首先,用戶", "要求我…</think>", "卦意", "是進。"].map((s) => enc.encode(s)));
+  const seen = [];
+  await streamAnswer("/x", {}, (t) => seen.push(t), { throttleMs: 0 });
+  assert.equal(seen[0], "");
+  assert.equal(seen.at(-1), "卦意是進。");
+  assert.ok(seen.every((t) => !/首先|think/.test(t)), JSON.stringify(seen));
+});
+
+test("streamAnswer:只有思考冇正文 → 拋錯;冇思考嘅答案原樣", async () => {
+  const enc = new TextEncoder();
+  globalThis.fetch = async () => bytesResponse([enc.encode("<think>諗到撞頂</think>")]);
+  await assert.rejects(streamAnswer("/x", {}, () => {}), /未能/);
+  globalThis.fetch = async () => bytesResponse([enc.encode("答案。")]);
+  let got;
+  await streamAnswer("/x", {}, (t) => (got = t));
+  assert.equal(got, "答案。");
+});
+
+test("對話 / 解卦介面一律用 streamAnswer,唔會直接顯示原始流", () => {
+  for (const f of ["app/yijing/AiInterpret.tsx", "components/ChatPanel.tsx", "components/TimeInferPanel.tsx"]) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    assert.match(src, /streamAnswer\(/, f);
+    assert.doesNotMatch(src, /streamPost/, f);
+  }
 });

@@ -1,4 +1,5 @@
 import { fetchProviderModels } from "@/lib/models";
+import { UPSTREAM_STATUS } from "@/lib/http";
 import { getServerAiBindings, getMacLlmAccessHeaders } from "@/lib/aiBinding";
 import { isMacProvider } from "@/lib/providerMeta";
 import { listProviders, providerBaseUrl } from "@numerology/ai";
@@ -58,6 +59,6 @@ export async function GET(req: Request): Promise<Response> {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "模型列表获取失败";
-    return Response.json({ provider, source: "error", models: [], error: message }, { status: 502 });
+    return Response.json({ provider, source: "error", models: [], error: message }, { status: UPSTREAM_STATUS });
   }
 }

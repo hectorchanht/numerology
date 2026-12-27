@@ -10,12 +10,13 @@ import { scriptLocker } from "@/lib/script";
 import { sha256hex } from "@/lib/hash";
 import { getServerAiBindings, getWaitUntil } from "@/lib/aiBinding";
 import { resolveServerAi } from "@/lib/aiOpts";
+import { answerMaxTokens, withMacThinking } from "@/lib/macThinking";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-/** prompt 版本:改 prompt 即換緩存鍵,不串味。v2:可選接收用戶問題(入緩存鍵)。 */
-const PROMPT_VERSION = "yijing-interpret/v2";
+/** prompt 版本:改 prompt 即換緩存鍵,不串味。v2:可選接收用戶問題(入緩存鍵)。 v3:Mac 模型捕捉思考,舊緩存有規劃獨白。 */
+const PROMPT_VERSION = "yijing-interpret/v3";
 
 const SYS_ZHT = `你是易經解卦助手。只根據下面給出的卦爻辭解讀,不編造經文原文,不預言具體事件。
 輸出繁體中文,400字以內,分兩段:第一段第一句先給結論(此卦對所問之事的總定性,直接敢斷),再講啟示;第二段給一條可執行的建議。
@@ -94,7 +95,7 @@ export async function POST(req: Request): Promise<Response> {
     const realHex = getHexagram(cast.hexagram)!;
 
     // 用戶 AI 設定(BYOK):冇帶 → 默認 Workers AI(同以前一樣)
-    const ai = resolveServerAi(body);
+    const ai = withMacThinking(resolveServerAi(body));
     const kv = (getServerAiBindings()?.kv ?? null) as KvLike | null;
     const userText = buildUserText(realHex.number, lines as number[], locale, question);
     const cached = await prepareCachedStream(
@@ -113,7 +114,7 @@ export async function POST(req: Request): Promise<Response> {
           {
             system: [{ text: SYS_ZHT }],
             messages: [{ role: "user", content: userText }],
-            maxTokens: 900,
+            maxTokens: answerMaxTokens(ai, 900),
             kind: "chat",
           },
           ai,

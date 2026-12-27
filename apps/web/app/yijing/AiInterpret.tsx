@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { CoinLine } from "@numerology/engine";
-import { streamPost } from "@/lib/streamClient";
+import { streamAnswer } from "@/lib/streamClient";
 import { yjT, type YijingLocale } from "@/lib/yijingStrings";
 import { useLocale } from "@/lib/i18n";
 import { AiModelNote, AiModelRegen } from "@/components/AiModelNote";
@@ -16,7 +16,7 @@ import { go } from "@/lib/nav";
  * AI 解卦按鈕:走 /api/yijing/interpret。
  * 用戶 AI 設定(經 AI 設定頁揀嘅 provider/model/key/人設)由 aiRequestParts() 帶上;
  * 冇改過設定就默認 Workers AI(共用 $2/月預算守衛 + KV 緩存)。
- * 預算耗盡(code AI_BUDGET)→ 額度卡(同 StreamedReport 一致);其他錯誤 → 人話 + 重試,原文收入「技術細節」。
+ * 預算耗盡(code AI_BUDGET)→ 額度卡(同 StreamedReport 一致);其他錯誤 → 人話 + 重試,原文喺「技術細節」(自選 provider 時預設展開,等用戶即刻見到真正原因)。
  * 六爻等其他解讀:傳 endpoint + body(locale 同 AI 設定會自動加上),其餘 UI 狀態共用。
  */
 export function AiInterpret(
@@ -51,7 +51,7 @@ export function AiInterpret(
         "endpoint" in props
           ? [props.endpoint, props.body]
           : ["/api/yijing/interpret", { hexagram: props.hexagram, lines: props.lines, question: props.question }];
-      await streamPost(url, { ...body, locale, ...aiRequestParts(), ...(fresh ? { fresh } : {}) }, (full) => setText(full));
+      await streamAnswer(url, { ...body, locale, ...aiRequestParts(), ...(fresh ? { fresh } : {}) }, (full) => setText(full));
       setState("done");
     } catch (e) {
       const code = (e as { code?: string } | null)?.code;
@@ -114,7 +114,7 @@ export function AiInterpret(
               </div>
             </>
           )}
-          <details className="yj-detail">
+          <details className="yj-detail" open={custom}>
             <summary>{yjT("ai.failDetail", locale)}</summary>
             <p>{err.message}</p>
           </details>

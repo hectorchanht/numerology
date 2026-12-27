@@ -91,7 +91,7 @@ API 路由已转为 edge runtime；Workers AI 需要绑定 `AI` binding，预算
 | provider | 费用 | 需要 key | 说明 |
 |----------|------|---------|------|
 | `workers-ai`（默认） | **免费** | **否** | Cloudflare Workers AI，每月 $2 预算上限；默认模型写繁体最稳 |
-| `pollinations` | **免费** | 否 | 免 key 开箱即用；匿名层会限速、输出偏短 |
+| `pollinations` | **免费** | 否 | 免 key 开箱即用；仅限本地 / CLI；匿名层每个 IP 同时只答一个请求，在 Cloudflare 上不可用，故网页选单不提供 |
 | `glm` | 免费额度 | 是 | 智谱 GLM，中文强：[open.bigmodel.cn](https://open.bigmodel.cn/) |
 | `gemini` | 免费额度 | 是 | [aistudio.google.com](https://aistudio.google.com/apikey) |
 | `groq` | 免费 | 是 | 极快：[console.groq.com](https://console.groq.com/keys) |

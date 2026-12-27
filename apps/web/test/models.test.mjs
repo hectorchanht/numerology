@@ -154,7 +154,7 @@ test("models:PROVIDER_META 分组与 ai 包一致(workers-ai 首位)", () => {
   assert.equal(PROVIDER_META[0].name, "workers-ai");
   const groups = Object.fromEntries(PROVIDER_META.map((p) => [p.name, p.group]));
   assert.equal(groups["workers-ai"], "nokey");
-  assert.equal(groups["pollinations"], "nokey");
+  assert.equal(groups["mac-llm"], "nokey");
   assert.equal(groups["openrouter"], "freekey");
   assert.equal(groups["custom"], "paid");
   assert.deepEqual(Object.keys(FILTER_LABEL_KEYS).sort(), ["all", "free", "nokey", "paid", "recommended"]);

@@ -33,7 +33,7 @@ export interface ChatOptions {
  * 自由問答無法像報告那樣預切維度,故靠下方【作答規矩】的硬性字數讓模型在篇幅內自然收尾,
  * 即便最慢的 Opus 也能 <60s 答完,繞開 Vercel maxDuration=60 對長回答的截斷。
  */
-const CHAT_MAX_TOKENS = 1800;
+export const CHAT_MAX_TOKENS = 1800;
 
 /** 對話作答規矩:就事論事、白話、硬性篇幅自然收尾——避免長答被 Vercel 60s 截斷。 */
 const CHAT_DIRECTIVE = `【对话作答规矩】

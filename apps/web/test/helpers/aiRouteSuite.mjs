@@ -2,6 +2,7 @@
 // 每條重路由獨立一個測試檔(node --test 按檔並行;單次 prompt 組裝約 1s CPU)。
 import { test, before, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { loadRoute, isolate, setCf, fakeAi, memKv, post } from "./loadRoute.mjs";
 import { BUDGET_NEURONS, budgetMonthKey } from "@numerology/ai";
 
@@ -79,16 +80,16 @@ export function guardTests(name, body) {
     assert.equal(env.ai.calls.length, 0);
   });
 
-  test(`${name}:首 token 前上游失敗 → 502 真實錯誤,不寫緩存`, async () => {
+  test(`${name}:首 token 前上游失敗 → 424 真實錯誤,不寫緩存`, async () => {
     use(new Error("upstream boom 1234"));
     const res = await call(name, body);
-    assert.equal(res.status, 502);
+    assert.equal(res.status, 424);
     assert.match((await res.json()).error, /upstream boom 1234/);
     await env.cf.settle();
     assert.equal(env.kv.keys("aicache:").length + env.kv.keys("explain:").length, 0);
   });
 
-  test(`BUG ${name}:壞 JSON 請求體應為 400,現回 502`, { todo: "errorResponse stage=ai 兜底把 SyntaxError 當上游故障" }, async () => {
+  test(`BUG ${name}:壞 JSON 請求體應為 400,現回 424`, { todo: "errorResponse stage=ai 兜底把 SyntaxError 當上游故障" }, async () => {
     assert.equal((await call(name, "{bad")).status, 400);
   });
 }
@@ -127,5 +128,40 @@ export function batchedChunkTest(name, body, events, opts = {}) {
     const want = events.join("");
     assert.equal(env.kv.m.get(env.kv.keys("aicache:")[0]), want, "緩存側完整");
     assert.equal(text, want);
+  });
+}
+
+/** Mac 推理模型:容許思考、budget 夠大、思考入 <think>;得思考冇正文嘅流唔入緩存。 */
+export function macThinkingTests(name, body, { cached = true } = {}) {
+  test(`${name}:mac-llm 捕捉思考而唔係壓制;只有思考 → 唔入緩存`, async () => {
+    const seen = [];
+    let content = "卦意是進。";
+    const server = createServer((req, res) => {
+      let raw = "";
+      req.on("data", (d) => (raw += d)).on("end", () => {
+        seen.push(JSON.parse(raw));
+        const ev = (delta) => `data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\n`;
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.write(ev({ reasoning: "首先,用戶要求我" }));
+        setTimeout(() => res.end((content ? ev({ content }) : "") + "data: [DONE]\n\n"), 20);
+      });
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const ai = { provider: "mac-llm", model: "qwen3:30b", baseURL: `http://127.0.0.1:${server.address().port}/v1` };
+      assert.equal(await (await call(name, { ...body, ai })).text(), "<think>首先,用戶要求我</think>卦意是進。");
+      assert.equal(seen[0].reasoning_effort, undefined, "唔可以壓制思考");
+      assert.ok(seen[0].max_tokens >= 6000, `max_tokens=${seen[0].max_tokens}`);
+      await env.cf.settle();
+      assert.equal(env.kv.keys("aicache:").length, cached ? 1 : 0);
+      content = "";
+      env.kv.m.clear();
+      await (await call(name, { ...body, ai, fresh: true })).text();
+      await env.cf.settle();
+      assert.equal(env.kv.keys("aicache:").length, 0);
+    } finally {
+      server.close();
+      server.closeAllConnections();
+    }
   });
 }

@@ -4,6 +4,8 @@ import type { TKey } from "./i18n.js";
  * 設置面板用的 provider 元信息(客戶端安全:不含任何 SDK)。
  * 與 packages/ai/src/provider.ts 的 listProviders() 保持一致(同名同序);
  * provider 增減時兩處同步改。
+ * Pollinations 2026-12-27 移出選單:佢嘅匿名層「每個網絡同時只答 1 個請求」,而 Cloudflare 出口 IP
+ * 係全球共用,線上連續 8 次全部 429。provider def 保留(本地開發 / CLI 由自己 IP 出去仍可用)。
  */
 export type ProviderGroup = "nokey" | "freekey" | "paid";
 
@@ -19,8 +21,6 @@ export interface ProviderMeta {
   group: ProviderGroup;
   cost: ProviderCost;
   needsKey: boolean;
-  /** key 選填(如 Pollinations:匿名可用,填 key 更穩)。 */
-  optionalKey?: boolean;
   signup?: string;
 }
 
@@ -43,7 +43,6 @@ export const COST_LABEL_KEYS: Record<ProviderCost, TKey> = {
 
 export const PROVIDER_META: ProviderMeta[] = [
   { name: "workers-ai", shortKey: "settings.tab.workersai", noteKey: "settings.note.workersai", group: "nokey", cost: "free", needsKey: false },
-  { name: "pollinations", shortKey: "settings.tab.pollinations", noteKey: "settings.note.pollinations", group: "nokey", cost: "free", needsKey: false, optionalKey: true, signup: "https://pollinations.ai/" },
   { name: "mac-llm", shortKey: "settings.tab.macllm", noteKey: "settings.note.macllm", group: "nokey", cost: "free", needsKey: false },
   { name: "glm", shortKey: "settings.tab.glm", noteKey: "settings.note.glm", group: "freekey", cost: "freetier", needsKey: true, signup: "https://open.bigmodel.cn/" },
   { name: "gemini", shortKey: "settings.tab.gemini", noteKey: "settings.note.gemini", group: "freekey", cost: "freetier", needsKey: true, signup: "https://aistudio.google.com/apikey" },
@@ -179,7 +178,6 @@ export const STATIC_MODELS: Record<string, string[]> = {
   "workers-ai": [
     "@cf/mistralai/mistral-small-3.1-24b-instruct",
   ],
-  pollinations: ["openai"],
   // Mac 只行 Ollama(MLX 已停用):靜態表就是 Ollama 的 7 個(與服務端一致)。
   "mac-llm": [
     "qwen3:30b", "qwen3:8b", "qwen3:14b", "qwen3:32b", "gpt-oss:20b", "deepseek-r1:14b", "gemma3:12b",

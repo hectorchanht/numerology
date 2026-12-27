@@ -1,3 +1,5 @@
+import { NO_ANSWER_MESSAGE, splitThinking } from "./thinking.js";
+
 /**
  * 客戶端:POST 一個請求並流式接收文本。
  * 回調傳【累計全文】(非增量),且做時間節流——避免長文本下每個 token 都觸發
@@ -38,4 +40,19 @@ export async function streamPost(
     }
   }
   onText(full); // 最終全文,保證不丟尾部
+}
+
+/**
+ * 同 streamPost,但只交正文:思考段(<think>)抽走,諗緊時回調空字串(畫面保持「生成中」)。
+ * 流完都冇正文 → 拋錯,絕不將思考當答案。
+ */
+export async function streamAnswer(
+  url: string,
+  body: unknown,
+  onText: (answer: string) => void,
+  opts?: Parameters<typeof streamPost>[3],
+): Promise<void> {
+  let last = splitThinking("");
+  await streamPost(url, body, (full) => onText((last = splitThinking(full)).content), opts);
+  if (last.thinking && !last.content) throw new Error(NO_ANSWER_MESSAGE);
 }

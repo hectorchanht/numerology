@@ -43,9 +43,9 @@ test("aiNote:要 key 但未填 → 未填 key", () => {
   assert.equal(aiNoteText(s, L, "Gemini"), "gemini-2.0-flash · 未填 key");
 });
 
-test("aiNote:pollinations 免 key → 免費", () => {
-  const s = { ...base, provider: "pollinations" };
-  assert.equal(aiNoteText(s, L, "Pollinations"), "Pollinations（預設） · 免費");
+test("aiNote:mac-llm 免 key → 免費", () => {
+  const s = { ...base, provider: "mac-llm" };
+  assert.equal(aiNoteText(s, L, "Mac LLM"), "Mac LLM（預設） · 免費");
 });
 
 test("aiNoteParts:拆出 provider/model/key 三 pill", async () => {

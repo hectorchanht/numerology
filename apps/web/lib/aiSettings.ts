@@ -52,6 +52,7 @@ export function rescueMacModel(model: string): string {
  * 純函數:把 localStorage 裡讀到的舊對象遷移到新結構(不碰 window,可測試)。
  * - 舊版單 `apiKey` 非空 且 新版 `keys` 為空 → 歸到當時選中的 provider 名下。
  * - provider="mac-mlx"(已退役的舊名)→ 映射到 "mac-llm"。
+ * - provider="pollinations"(已移出選單)→ 預設 provider,模型清空。
  * - Mac provider 下選了 mlx-community/* 模型 → 救濟映射到 Ollama 同級
  *   (見 rescueMacModel;MLX 已停用,原樣保留會打到死端點)。
  */
@@ -74,6 +75,11 @@ export function migrateAiSettings(raw: unknown): AiSettings {
   }
   if (Object.keys(out.keys).length === 0 && typeof r.apiKey === "string" && r.apiKey.trim()) {
     out.keys[out.provider] = r.apiKey.trim();
+  }
+  // Pollinations 已移出選單(線上必定 429,見 providerMeta)→ 返去預設;key 照留。
+  if (out.provider.trim().toLowerCase() === "pollinations") {
+    out.provider = DEFAULT_AI.provider;
+    out.model = "";
   }
   return out;
 }

@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { HourCandidate } from "@numerology/engine";
 import type { BirthFormValue, Calendar } from "@/lib/formTypes";
-import { streamPost } from "@/lib/streamClient";
+import { streamAnswer } from "@/lib/streamClient";
 import { aiRequestParts } from "@/lib/aiSettings";
 import { useLocale, useScript } from "@/lib/i18n";
 import { yjT } from "@/lib/yijingStrings";
@@ -100,7 +100,7 @@ export function TimeInferPanel({ onAdopt }: { onAdopt: (input: BirthFormValue) =
     const display: Turn[] = message ? [...history, { role: "user", content: message }] : [...history];
     setLog([...display, { role: "assistant", content: "" }]);
     const { ai, systemPrompt } = aiRequestParts();
-    await streamPost(
+    await streamAnswer(
       "/api/infer-time",
       { input: inferInput(), history, message, ai, locale, ...(systemPrompt ? { systemPrompt } : {}) },
       (full) => setLog((l) => {

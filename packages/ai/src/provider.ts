@@ -1072,10 +1072,14 @@ export interface ProviderMeta {
   signup?: string;
 }
 
+/**
+ * 設定頁可揀嘅 provider。
+ * Pollinations 2026-12-27 移出選單:佢嘅匿名層「每個網絡同時只答 1 個請求」,而 Cloudflare 出口 IP
+ * 係全球共用,線上連續 8 次全部 429。provider def 保留(本地開發 / CLI 由自己 IP 出去仍可用)。
+ */
 export function listProviders(): ProviderMeta[] {
   return [
     { name: "workers-ai", labelKey: "settings.prov.workersai", group: "nokey", needsKey: false },
-    { name: "pollinations", labelKey: "settings.prov.pollinations", group: "nokey", needsKey: false, signup: "https://pollinations.ai/" },
     { name: "mac-llm", labelKey: "settings.prov.macllm", group: "nokey", needsKey: false },
     { name: "glm", labelKey: "settings.prov.glm", group: "freekey", needsKey: true, signup: "https://open.bigmodel.cn/" },
     { name: "gemini", labelKey: "settings.prov.gemini", group: "freekey", needsKey: true, signup: "https://aistudio.google.com/apikey" },

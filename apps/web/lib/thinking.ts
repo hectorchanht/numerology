@@ -19,6 +19,9 @@ export interface SplitThinking {
   open: boolean;
 }
 
+/** 諗到撞頂都未開始答:唔可以當答案顯示,更唔可以入緩存。 */
+export const NO_ANSWER_MESSAGE = "模型未能在字數上限內完成回答,請重試或改用其他模型";
+
 const OPEN = "<think>";
 const CLOSE = "</think>";
 

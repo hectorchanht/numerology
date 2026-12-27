@@ -1,10 +1,11 @@
 // POST /api/infer-time
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BIRTH, call, promptOf, setup, guardTests } from "./helpers/aiRouteSuite.mjs";
+import { BIRTH, call, promptOf, setup, guardTests, macThinkingTests } from "./helpers/aiRouteSuite.mjs";
 
 setup("infer-time");
 guardTests("infer-time", { input: BIRTH });
+macThinkingTests("infer-time", { input: BIRTH }, { cached: false });
 
 test("infer-time:12 時辰候選入 prompt;歷史只帶最近 16 輪", async () => {
   const history = Array.from({ length: 18 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `第${i}輪#` }));

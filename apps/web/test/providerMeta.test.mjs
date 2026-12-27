@@ -13,12 +13,12 @@ import { STRINGS, LOCALES } from "../test-dist/i18n.js";
 const names = (ps) => ps.map((p) => p.name);
 
 // —— filter chips 分組 ——
-test("filter:all=9, nokey=3, free=7(免key∪免费额度), paid=2", () => {
+test("filter:all=8, nokey=2, free=6(免key∪免费额度), paid=2", () => {
   assert.deepEqual(names(filterProviders("all")),
-    ["workers-ai", "pollinations", "mac-llm", "glm", "gemini", "groq", "openrouter", "anthropic", "custom"]);
-  assert.deepEqual(names(filterProviders("nokey")), ["workers-ai", "pollinations", "mac-llm"]);
+    ["workers-ai", "mac-llm", "glm", "gemini", "groq", "openrouter", "anthropic", "custom"]);
+  assert.deepEqual(names(filterProviders("nokey")), ["workers-ai", "mac-llm"]);
   assert.deepEqual(names(filterProviders("free")),
-    ["workers-ai", "pollinations", "mac-llm", "glm", "gemini", "groq", "openrouter"]);
+    ["workers-ai", "mac-llm", "glm", "gemini", "groq", "openrouter"]);
   assert.deepEqual(names(filterProviders("paid")), ["anthropic", "custom"]);
 });
 
@@ -55,7 +55,6 @@ test("providerMeta:cost 分档", () => {
   const cost = Object.fromEntries(PROVIDER_META.map((p) => [p.name, p.cost]));
   assert.deepEqual(cost, {
     "workers-ai": "free",
-    pollinations: "free",
     "mac-llm": "free",
     glm: "freetier",
     gemini: "freetier",
@@ -66,13 +65,11 @@ test("providerMeta:cost 分档", () => {
   });
 });
 
-// —— pollinations key 選填(匿名可用,填 key 更穩) ——
-test("providerMeta:pollinations optionalKey, 其余 nokey 无 key 字段", () => {
-  const pol = PROVIDER_META.find((p) => p.name === "pollinations");
-  assert.equal(pol.needsKey, false);
-  assert.equal(pol.optionalKey, true);
-  const wai = PROVIDER_META.find((p) => p.name === "workers-ai");
-  assert.equal(wai.optionalKey ?? false, false);
+// —— Pollinations 匿名層喺 Cloudflare 出口必定 429 → 唔可以再喺選單出現 ——
+test("providerMeta:选单与服务端 listProviders 同名同序,且无 pollinations", async () => {
+  const { listProviders } = await import("@numerology/ai");
+  assert.deepEqual(names(PROVIDER_META), names(listProviders()));
+  assert.ok(!names(PROVIDER_META).includes("pollinations"));
 });
 
 // —— filter 同時是模型 filter ——
@@ -162,7 +159,7 @@ test("recommend:filterModels(recommended) 按 provider 过滤,models/ 前缀对�
 
 test("recommend:filterProviders(recommended) 不隐藏 provider(只过滤模型)", async () => {
   const { filterProviders } = await import("../test-dist/providerMeta.js");
-  assert.equal(filterProviders("recommended").length, 9);
+  assert.equal(filterProviders("recommended").length, 8);
 });
 
 test("retired:filterRetired 移除下架模型(models/ 前缀对齐),空结果回落", async () => {

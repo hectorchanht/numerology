@@ -2,12 +2,13 @@
 import http from "node:http";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BIRTH, env, call, promptOf, setup, cacheTests, guardTests } from "./helpers/aiRouteSuite.mjs";
+import { BIRTH, env, call, promptOf, setup, cacheTests, guardTests, macThinkingTests } from "./helpers/aiRouteSuite.mjs";
 
 const BODY = { input: BIRTH, question: "事業如何" };
 setup("chat");
 cacheTests("chat", BODY);
 guardTests("chat", BODY);
+macThinkingTests("chat", BODY);
 
 test("chat:空問題 400;歷史只帶最近 12 輪;不同歷史不共用緩存", async () => {
   assert.equal((await call("chat", { input: BIRTH, question: "  " })).status, 400);

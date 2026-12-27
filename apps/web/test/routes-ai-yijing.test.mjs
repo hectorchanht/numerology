@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { loadLib } from "./helpers/loadRoute.mjs";
-import { LINES, TEXT, env, call, promptOf, setup, cacheTests, guardTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
+import { LINES, TEXT, env, call, promptOf, setup, cacheTests, guardTests, macThinkingTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
 
 const GUA = { hexagram: 1, lines: LINES };
 const LIUYAO = { lines: LINES, date: "2026-12-21" };
@@ -14,6 +14,8 @@ guardTests("yijing/interpret", GUA);
 cacheTests("yijing/liuyao-interpret", LIUYAO);
 guardTests("yijing/liuyao-interpret", LIUYAO);
 guardTests("explain", { text: "用神" });
+macThinkingTests("yijing/interpret", GUA);
+macThinkingTests("yijing/liuyao-interpret", LIUYAO);
 batchedChunkTest("yijing/interpret", GUA, ["第一。", "第二。", "第三。"], { todo: "streamToPrimedResponse 首塊後才掛第二個監聽器,同一 tick 內其餘塊遺失" });
 
 test("yijing/interpret:以爻重算卦,不信客戶端 hexagram;問題截 200 字並分開緩存", async () => {
@@ -49,7 +51,7 @@ test("explain:首次生成入 KV,再問 cached;zhs 輸出鎖簡體", async () =>
   assert.equal(zhs.answer, "结论先行。这是测试回答。");
 });
 
-test("BUG explain:用戶輸入過短/過長應為 400,現回 502", { todo: "http.ts VALIDATION_RE 不認這兩句訊息" }, async () => {
+test("BUG explain:用戶輸入過短/過長應為 400,現回 424", { todo: "http.ts VALIDATION_RE 不認這兩句訊息" }, async () => {
   assert.equal((await call("explain", { text: "用" })).status, 400);
   assert.equal((await call("explain", { text: "長".repeat(41) })).status, 400);
 });

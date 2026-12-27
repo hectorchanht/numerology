@@ -13,7 +13,7 @@ test("provider:listProviders workers-ai 排首位,分组正确", () => {
   assert.equal(list[0].name, "workers-ai");
   const byName = Object.fromEntries(list.map((p) => [p.name, p]));
   assert.equal(byName["workers-ai"].group, "nokey");
-  assert.equal(byName["pollinations"].group, "nokey");
+  assert.equal(byName["pollinations"], undefined);
   for (const n of ["glm", "gemini", "groq", "openrouter"]) assert.equal(byName[n].group, "freekey");
   for (const n of ["anthropic", "custom"]) assert.equal(byName[n].group, "paid");
   assert.equal(byName["workers-ai"].needsKey, false);

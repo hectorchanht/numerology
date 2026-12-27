@@ -30,7 +30,7 @@ export const dynamic = "force-dynamic";
  */
 const PROMPT_VERSION = "report/v14";
 
-/** 流式生成命盤解讀報告(動靜結合)。首 token 前失敗 → JSON 錯誤(502),而非截斷流。 */
+/** 流式生成命盤解讀報告(動靜結合)。首 token 前失敗 → JSON 錯誤(424),而非截斷流。 */
 export async function POST(req: Request): Promise<Response> {
   try {
     await ensureEnv();

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { BirthInput } from "@numerology/engine";
-import { streamPost } from "@/lib/streamClient";
+import { streamAnswer } from "@/lib/streamClient";
 import { aiRequestParts } from "@/lib/aiSettings";
 import { useLocale } from "@/lib/i18n";
 import { Icon } from "@/components/Icon";
@@ -68,7 +68,7 @@ export function ChatPanel({ input, initialDraft = "" }: { input: BirthInput; ini
     setBusy(true);
     try {
       const { ai, systemPrompt } = aiRequestParts();
-      await streamPost("/api/chat", { input, history, question: q, ai, locale, ...(systemPrompt ? { systemPrompt } : {}), ...(fresh ? { fresh } : {}) }, (full) => {
+      await streamAnswer("/api/chat", { input, history, question: q, ai, locale, ...(systemPrompt ? { systemPrompt } : {}), ...(fresh ? { fresh } : {}) }, (full) => {
         setLog((l) => {
           const next = [...l];
           next[next.length - 1] = { role: "assistant", content: full };

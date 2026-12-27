@@ -38,14 +38,14 @@ function fakeStream({ failBeforeFirst = false, chunks = ["甲", "乙"], status }
   return api;
 }
 
-test("首 token 前失败 → 抛错(调用方可转 JSON 502),绝不返回半截 Response", async () => {
+test("首 token 前失败 → 抛错(调用方可转 JSON 424),绝不返回半截 Response", async () => {
   const err = await streamToPrimedResponse(fakeStream({ failBeforeFirst: true, status: 429 })).then(
     () => null,
     (e) => e,
   );
   assert.ok(err instanceof Error, "应抛出而不是返回 Response");
   const c = classifyError(err, "ai");
-  assert.equal(c.status, 502);
+  assert.equal(c.status, 424);
   assert.ok(c.message.includes("Rate limit reached"), "应透出真实消息而非改写");
 });
 
@@ -55,7 +55,7 @@ test("成功时正文完整:预热消费的首块会被回放,不丢失不重复
   assert.equal(await res.text(), "甲乙丙");
 });
 
-test("超时未收到首块 → 抛超时错误(可分类为 502)", async () => {
+test("超时未收到首块 → 抛超时错误(可分类为 424)", async () => {
   const never = fakeStream({ chunks: [] });
   // chunks 為空時 finalMessage 永遠不 resolve;靠超時兜底
   never.finalMessage = () => new Promise(() => {});
@@ -64,5 +64,5 @@ test("超时未收到首块 → 抛超时错误(可分类为 502)", async () => 
     (e) => e,
   );
   assert.ok(err instanceof Error && err.message.includes("超时"));
-  assert.equal(classifyError(err, "ai").status, 502);
+  assert.equal(classifyError(err, "ai").status, 424);
 });
