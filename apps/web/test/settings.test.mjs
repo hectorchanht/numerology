@@ -16,7 +16,7 @@ import {
   summarizeInput,
   readingId,
 } from "../test-dist/history.js";
-import { stableInputHash } from "../test-dist/hash.js";
+import { sha256hex, stableInputHash } from "../test-dist/hash.js";
 
 // —— A. 分 provider 記 key:遷移 ——
 test("migrateAiSettings:旧版单 apiKey 归到当时选中的 provider 名下", () => {
@@ -117,6 +117,34 @@ test("aiCacheKey:locale/section/人设不同 → 键不同", async () => {
   assert.notEqual(a, await aiCacheKey({ ...baseParts, section: "career" }));
   assert.notEqual(a, await aiCacheKey({ ...baseParts, promptHash: "other" }));
   assert.notEqual(a, await aiCacheKey({ ...baseParts, model: "x" }));
+});
+
+test("aiCacheKey:workers-ai / anthropic 鍵不變;可自帶端點的 provider 已換鍵,舊條目作廢", async () => {
+  const oldKey = async (p) => AI_CACHE_PREFIX + (await sha256hex(JSON.stringify(p)));
+  // 固定值:變了即默認讀者的緩存全部失效,要重燒預算。
+  assert.equal(await aiCacheKey(baseParts), "aicache:2:99d678410acab0171ce59ce04f395479cc8ada0c0bdfb5b4066b764c5ac6f164");
+  const anthropic = { ...baseParts, provider: "anthropic" };
+  assert.equal(await aiCacheKey(anthropic), await oldKey(anthropic));
+  for (const provider of ["mac-llm", "openrouter", "gemini", "groq", "glm", "pollinations", "ollama", "custom"]) {
+    const p = { ...baseParts, provider };
+    assert.notEqual(await aiCacheKey(p), await oldKey(p), provider);
+  }
+});
+
+test("prepareCachedStream:只有思考冇正文 → 唔入緩存;有正文 → 連思考入", async () => {
+  for (const [chunks, want] of [
+    [["<think>諗", "</think>"], []],
+    [["<think>諗</think>", "答"], ["<think>諗</think>答"]],
+  ]) {
+    const puts = [];
+    const kv = { get: async () => null, put: async (_k, v) => void puts.push(v) };
+    const { miss } = await prepareCachedStream(kv, baseParts, () => fakeStream(chunks));
+    miss.stream.on("text", () => {});
+    const jobs = [];
+    miss.armPersistence((p) => jobs.push(p));
+    await Promise.all(jobs);
+    assert.deepEqual(puts, want);
+  }
 });
 
 test("stableInputHash:同一输入稳定,不同输入不同;minute 缺省按 0", async () => {

@@ -5,10 +5,10 @@ import { ensureEnv } from "@/lib/env";
 import { streamToPrimedResponse } from "@/lib/stream";
 import { primeTimeoutMs } from "@/lib/primeTimeout";
 import { errorResponse } from "@/lib/http";
-import { prepareCachedStream, type KvLike } from "@/lib/aiCache";
+import { prepareCachedStream, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
 import { sha256hex } from "@/lib/hash";
-import { getServerAiBindings, getWaitUntil } from "@/lib/aiBinding";
+import { getWaitUntil } from "@/lib/aiBinding";
 import { resolveServerAi } from "@/lib/aiOpts";
 import { answerMaxTokens, withMacThinking } from "@/lib/macThinking";
 
@@ -96,7 +96,7 @@ export async function POST(req: Request): Promise<Response> {
 
     // 用戶 AI 設定(BYOK):冇帶 → 默認 Workers AI(同以前一樣)
     const ai = withMacThinking(resolveServerAi(body));
-    const kv = (getServerAiBindings()?.kv ?? null) as KvLike | null;
+    const kv = sharedCacheKv(ai);
     const userText = buildUserText(realHex.number, lines as number[], locale, question);
     const cached = await prepareCachedStream(
       kv,

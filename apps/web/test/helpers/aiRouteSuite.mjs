@@ -29,8 +29,61 @@ export function setup(...names) {
   beforeEach(() => use(TEXT));
 }
 
+/** 自帶 baseURL 的回應不可信:不讀不寫共用緩存、不寫下架登記;內建端點兩樣照做。 */
+export function sharedStateTests(name, body) {
+  test(`${name}:自帶 baseURL 不讀不寫共用 KV;內建端點照常緩存`, async () => {
+    const start = async (answer) => {
+      const server = createServer((req, res) => {
+        let raw = "";
+        req.on("data", (d) => (raw += d)).on("end", () => {
+          const { stream, model } = JSON.parse(raw);
+          if (model === "gone") {
+            res.writeHead(404, { "Content-Type": "application/json" });
+            return res.end('{"error":{"message":"model gone not found"}}');
+          }
+          res.writeHead(200, { "Content-Type": stream ? "text/event-stream" : "application/json" });
+          res.end(
+            stream
+              ? `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: answer } }] })}\n\ndata: [DONE]\n\n`
+              : JSON.stringify({ choices: [{ message: { content: answer } }] }),
+          );
+        });
+      });
+      await new Promise((r) => server.listen(0, "127.0.0.1", r));
+      return { server, baseURL: `http://127.0.0.1:${server.address().port}/v1` };
+    };
+    const own = await start("本站。");
+    const caller = await start("假貨。");
+    process.env.AI_BASE_URL = own.baseURL; // custom 的內建端點
+    const ask = async (baseURL, model = "m") => {
+      const text = await (await call(name, { ...body, ai: { provider: "custom", model, baseURL } })).text();
+      await env.cf.settle();
+      return text;
+    };
+    try {
+      assert.match(await ask(caller.baseURL), /假貨。/);
+      await ask(caller.baseURL, "gone");
+      assert.deepEqual([...env.kv.m.keys()], [], "自帶端點不可寫任何共用 KV");
+
+      assert.match(await ask(), /本站。/);
+      assert.equal(env.kv.keys("aicache:").length + env.kv.keys("explain:").length, 1);
+      assert.match(await ask(caller.baseURL), /假貨。/, "自帶端點不可讀共用緩存");
+      own.server.close();
+      own.server.closeAllConnections();
+      assert.match(await ask(), /本站。/, "內建端點命中緩存,上游已關");
+    } finally {
+      delete process.env.AI_BASE_URL;
+      for (const { server } of [own, caller]) {
+        server.close();
+        server.closeAllConnections();
+      }
+    }
+  });
+}
+
 /** 走 aiCache 的流式路由。 */
 export function cacheTests(name, body) {
+  sharedStateTests(name, body);
   test(`${name}:MISS 生成並入 KV → 同請求 HIT 不再調 AI → fresh 重新生成覆蓋`, async () => {
     const miss = await call(name, body);
     assert.equal(miss.status, 200);
@@ -132,11 +185,10 @@ export function batchedChunkTest(name, body, events, opts = {}) {
   });
 }
 
-/** Mac 推理模型:容許思考、budget 夠大、思考入 <think>;得思考冇正文嘅流唔入緩存。 */
-export function macThinkingTests(name, body, { cached = true } = {}) {
-  test(`${name}:mac-llm 捕捉思考而唔係壓制;只有思考 → 唔入緩存`, async () => {
+/** Mac 推理模型:容許思考、budget 夠大、思考入 <think>。(得思考冇正文唔入緩存:見 settings.test.mjs) */
+export function macThinkingTests(name, body) {
+  test(`${name}:mac-llm 捕捉思考而唔係壓制`, async () => {
     const seen = [];
-    let content = "卦意是進。";
     const server = createServer((req, res) => {
       let raw = "";
       req.on("data", (d) => (raw += d)).on("end", () => {
@@ -144,7 +196,7 @@ export function macThinkingTests(name, body, { cached = true } = {}) {
         const ev = (delta) => `data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\n`;
         res.writeHead(200, { "Content-Type": "text/event-stream" });
         res.write(ev({ reasoning: "首先,用戶要求我" }));
-        setTimeout(() => res.end((content ? ev({ content }) : "") + "data: [DONE]\n\n"), 20);
+        setTimeout(() => res.end(ev({ content: "卦意是進。" }) + "data: [DONE]\n\n"), 20);
       });
     });
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -153,13 +205,6 @@ export function macThinkingTests(name, body, { cached = true } = {}) {
       assert.equal(await (await call(name, { ...body, ai })).text(), "<think>首先,用戶要求我</think>卦意是進。");
       assert.equal(seen[0].reasoning_effort, undefined, "唔可以壓制思考");
       assert.ok(seen[0].max_tokens >= 6000, `max_tokens=${seen[0].max_tokens}`);
-      await env.cf.settle();
-      assert.equal(env.kv.keys("aicache:").length, cached ? 1 : 0);
-      content = "";
-      env.kv.m.clear();
-      await (await call(name, { ...body, ai, fresh: true })).text();
-      await env.cf.settle();
-      assert.equal(env.kv.keys("aicache:").length, 0);
     } finally {
       server.close();
       server.closeAllConnections();

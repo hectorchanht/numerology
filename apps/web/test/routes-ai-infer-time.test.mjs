@@ -5,7 +5,7 @@ import { BIRTH, call, promptOf, setup, guardTests, macThinkingTests } from "./he
 
 setup("infer-time");
 guardTests("infer-time", { input: BIRTH });
-macThinkingTests("infer-time", { input: BIRTH }, { cached: false });
+macThinkingTests("infer-time", { input: BIRTH });
 
 test("infer-time:12 時辰候選入 prompt;歷史只帶最近 16 輪", async () => {
   const history = Array.from({ length: 18 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `第${i}輪#` }));

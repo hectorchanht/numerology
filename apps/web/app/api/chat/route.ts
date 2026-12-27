@@ -7,10 +7,10 @@ import { primeTimeoutMs } from "@/lib/primeTimeout";
 import { errorResponse } from "@/lib/http";
 import { resolveServerAi } from "@/lib/aiOpts";
 import { answerMaxTokens, withMacThinking } from "@/lib/macThinking";
-import { prepareCachedStream, type KvLike } from "@/lib/aiCache";
+import { prepareCachedStream, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
 import { sha256hex } from "@/lib/hash";
-import { getServerAiBindings, getWaitUntil } from "@/lib/aiBinding";
+import { getWaitUntil } from "@/lib/aiBinding";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export async function POST(req: Request): Promise<Response> {
     const chart = castChart(input);
     const fortune = analyzeFortune(input, { yearsBack: 5, yearsAhead: 8 });
     const ai = withMacThinking(resolveServerAi(body));
-    const kv = (getServerAiBindings()?.kv ?? null) as KvLike | null;
+    const kv = sharedCacheKv(ai);
     const cached = await prepareCachedStream(
       kv,
       {

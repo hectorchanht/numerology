@@ -16,4 +16,10 @@ Second argument: base URL. Third: a screenshot path. Exit code 0 is a pass.
 
 ## Where server credentials may go
 
-The Mac Access token and the server's env API keys go only to a provider's built-in base URL (for `custom`, the server's own `AI_BASE_URL`). A base URL from the request gets only the key from the request. `resolveDef` in `packages/ai/src/provider.ts` decides this for the AI routes and `fetchProviderModels` in `apps/web/lib/models.ts` for `/api/models`. Tests: `packages/ai/test/server-key-scope.test.mjs`, `credentialTests` in `apps/web/test/helpers/aiRouteSuite.mjs`.
+The Mac Access token and the server's env API keys go only to a provider's built-in base URL (for `custom`, the server's own `AI_BASE_URL`). A base URL from the request gets only the key from the request. `usesCallerEndpoint` in `packages/ai/src/provider.ts` decides this for the AI routes and `fetchProviderModels` in `apps/web/lib/models.ts` for `/api/models`. Tests: `packages/ai/test/server-key-scope.test.mjs`, `credentialTests` in `apps/web/test/helpers/aiRouteSuite.mjs`.
+
+## What a caller's base URL may not touch
+
+The answer from a base URL in the request is written by the caller's server. It never reads or writes the shared answer cache (`sharedCacheKv` in `apps/web/lib/aiCache.ts`, used by every cached route) and never adds to the shared list of retired models (`noteDeadModel` in `packages/ai/src/provider.ts`). A new cached route must take its KV from `sharedCacheKv`. Tests: `sharedStateTests` in `apps/web/test/helpers/aiRouteSuite.mjs`, `packages/ai/test/dead-models.test.mjs`.
+
+Old deployment URLs may still run old code on the same KV, so a fix like this also moves the data it no longer trusts to a new key.

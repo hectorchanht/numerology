@@ -1,4 +1,4 @@
-import type { TextStream } from "@numerology/ai";
+import { acceptsCallerEndpoint, usesCallerEndpoint, type ProviderOptions, type TextStream } from "@numerology/ai";
 import { sha256hex } from "./hash.js";
 import { lockTextStream } from "./script.js";
 import { splitThinking } from "./thinking.js";
@@ -13,7 +13,8 @@ import { splitThinking } from "./thinking.js";
  *   `promptHash` 覆蓋用戶自定義人設:改了人設 → 鍵不同 → 不會串味。
  * - 只緩存**完整成功**的響應:流式 tee 累積全文,finalMessage 成功 resolve 後才
  *   經 waitUntil 寫入;出錯/截斷/空文本/只有思考冇正文一律不寫。
- * - 不緩存 chat / infer-time(對話型,歷史相關,命中率極低)。
+ * - 不緩存 infer-time(對話型,歷史相關,命中率極低)。
+ * - 請求方自帶 baseURL 的回應由他自己的伺服器決定 → 不讀不寫(見 sharedCacheKv)。
  */
 
 // v1(aicache:) 因 tee 的重複累積 bug 已作廢,見下; bump 前綴即整體失效舊緩存。
@@ -45,6 +46,9 @@ export async function aiCacheKey(p: AiCacheKeyParts): Promise<string> {
     section: p.section ?? "",
     inputHash: p.inputHash,
     promptHash: p.promptHash,
+    // 2026-12-27 前,請求方自帶端點的回應會以同一鍵入緩存,事後無法分辨 → 可自帶端點的
+    // provider 換鍵作廢;workers-ai / anthropic 不受影響,鍵不變(免重燒 $2 預算)。
+    ...(acceptsCallerEndpoint(p.provider) ? { trusted: 1 } : {}),
   };
   return AI_CACHE_PREFIX + (await sha256hex(JSON.stringify(norm)));
 }
@@ -53,6 +57,14 @@ export async function aiCacheKey(p: AiCacheKeyParts): Promise<string> {
 export interface KvLike {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
+}
+
+/**
+ * 本次請求可用的共用緩存 KV。所有緩存路由(串流 + explain)都由這裡取 KV。
+ * 請求方自帶 baseURL → null:他的伺服器寫甚麼都得,入緩存就會當成本站解讀派給其他人。
+ */
+export function sharedCacheKv(ai: ProviderOptions | undefined): KvLike | null {
+  return usesCallerEndpoint(ai) ? null : ((ai?.aiBinding?.kv ?? null) as KvLike | null);
 }
 
 export interface CachedStream {

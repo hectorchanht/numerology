@@ -9,8 +9,8 @@
 
 import type { BudgetKV } from "./budget.js";
 
-/** KV 中登記表的 key。 */
-export const DEAD_MODELS_KV_KEY = "ai-dead-models:v1";
+/** KV 中登記表的 key。v2 = 2026-12-27:v1 可由請求方自帶的端點寫入(舊部署網址至今仍可),不再信任。 */
+export const DEAD_MODELS_KV_KEY = "ai-dead-models:v2";
 /** 登記有效期:30 天。 */
 export const DEAD_MODELS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 

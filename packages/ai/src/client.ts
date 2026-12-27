@@ -20,6 +20,8 @@ export {
   listProviders,
   providerBaseUrl,
   sameBaseUrl,
+  acceptsCallerEndpoint,
+  usesCallerEndpoint,
   providerNeedsKey,
   applyCustomPrompt,
   type Usage,

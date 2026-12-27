@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { loadLib } from "./helpers/loadRoute.mjs";
-import { LINES, TEXT, env, call, promptOf, setup, cacheTests, guardTests, macThinkingTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
+import { LINES, TEXT, env, call, promptOf, setup, sharedStateTests, cacheTests, guardTests, macThinkingTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
 
 const GUA = { hexagram: 1, lines: LINES };
 const LIUYAO = { lines: LINES, date: "2026-12-21" };
@@ -13,6 +13,7 @@ cacheTests("yijing/interpret", GUA);
 guardTests("yijing/interpret", GUA);
 cacheTests("yijing/liuyao-interpret", LIUYAO);
 guardTests("yijing/liuyao-interpret", LIUYAO);
+sharedStateTests("explain", { text: "用神" });
 guardTests("explain", { text: "用神" });
 macThinkingTests("yijing/interpret", GUA);
 macThinkingTests("yijing/liuyao-interpret", LIUYAO);
@@ -57,7 +58,7 @@ test("BUG explain:用戶輸入過短/過長應為 400,現回 424", { todo: "http
 });
 
 test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制用 workers-ai;同預設唔共用緩存,key 唔入 KV", async () => {
-  // OpenAI SDK 喺 node 唔經 globalThis.fetch → 用本機 server 做「用戶自己嘅端點」,零外網。
+  // OpenAI SDK 喺 node 唔經 globalThis.fetch → 用本機 server 做 custom 嘅內建端點,零外網。
   const hits = [];
   const server = createServer((req, res) => {
     let raw = "";
@@ -69,7 +70,8 @@ test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制�
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   try {
-    const ai = { provider: "custom", apiKey: "sk-user", model: "x/y:free", baseURL: `http://127.0.0.1:${server.address().port}/v1` };
+    process.env.AI_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`;
+    const ai = { provider: "custom", apiKey: "sk-user", model: "x/y:free" };
     await call("explain", { text: "用神" }); // 預設先入緩存
     assert.equal(env.ai.calls.length, 1);
     const res = await call("explain", { text: "用神", ai, systemPrompt: "扮海盜" });
@@ -84,6 +86,7 @@ test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制�
     assert.deepEqual(await (await call("explain", { text: "用神" })).json(), { answer: TEXT, cached: true });
     assert.ok(![...env.kv.m.entries()].flat().join().includes("sk-user"));
   } finally {
+    delete process.env.AI_BASE_URL;
     server.close();
     server.closeAllConnections();
   }

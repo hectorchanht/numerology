@@ -1,9 +1,8 @@
 import { chatComplete } from "@numerology/ai";
 import { ensureEnv } from "@/lib/env";
 import { errorResponse } from "@/lib/http";
-import { getServerAiBindings } from "@/lib/aiBinding";
 import { sha256hex } from "@/lib/hash";
-import { AI_CACHE_TTL_SECONDS, type KvLike } from "@/lib/aiCache";
+import { AI_CACHE_TTL_SECONDS, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
 import { explainAi, explainAnswer, explainCacheSeed, explainMaxTokens } from "@/lib/explain";
 
@@ -38,7 +37,8 @@ export async function POST(req: Request): Promise<Response> {
 
     // 字形鎖:寫緩存前轉;命中亦再鎖一次(冪等,修正舊緩存)。純 CPU,零 AI 調用。
     const lock = (await scriptLocker(locale)) ?? ((s: string) => s);
-    const kv = (getServerAiBindings()?.kv ?? null) as KvLike | null;
+    const ai = explainAi(body);
+    const kv = sharedCacheKv(ai);
     const cacheKey = `explain:1:${await sha256hex(explainCacheSeed(PROMPT_VERSION, locale, text, body))}`;
     // fresh = 用戶撳「重新生成」:唔讀舊答案,新答案照寫入覆蓋。
     if (kv && body.fresh !== true) {
@@ -50,7 +50,6 @@ export async function POST(req: Request): Promise<Response> {
       }
     }
 
-    const ai = explainAi(body);
     const { text: answer } = await chatComplete(
       {
         kind: "chat",

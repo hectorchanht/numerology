@@ -33,8 +33,7 @@ test("deadModels:登记/读取/归一化(models/ 前缀)/TTL 过期", async () =
   assert.deepEqual(await readDeadModels(null), {});
 });
 
-test("deadModels:显式指定模型 404 → 抛真实错误且已登记;默认模型 404 → 回落后亦登记", async () => {
-  const { chatComplete } = await import("../dist/provider.js");
+test("deadModels:內建端點 404 → 登記(顯式拋錯 / 默認回落);請求方自帶端點 404 → 一律不登記", async () => {
   const { DEAD_MODELS_KV_KEY } = await import("../dist/deadModels.js");
   const DEAD = "dead-model-x";
   const LIVE = "live-model-y";
@@ -42,7 +41,7 @@ test("deadModels:显式指定模型 404 → 抛真实错误且已登记;默认�
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      if (req.url === "/models") {
+      if (req.url.endsWith("/models")) {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ data: [{ id: LIVE }] }));
         return;
@@ -59,25 +58,38 @@ test("deadModels:显式指定模型 404 → 抛真实错误且已登记;默认�
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const port = server.address().port;
-  const baseURL = `http://127.0.0.1:${port}`;
+  // openrouter 的內建端點可用 env 覆蓋,但只在 provider.js 載入時讀一次 → 先設 env 再 import。
+  const builtIn = `http://127.0.0.1:${port}`;
+  const caller = `${builtIn}/caller`;
+  process.env.OPENROUTER_BASE_URL = builtIn;
+  const { chatComplete, chatStream } = await import("../dist/provider.js");
+  const req = { kind: "chat", maxTokens: 10, system: [], messages: [{ role: "user", content: "hi" }] };
+  const modes = {
+    complete: (o) => chatComplete(req, o),
+    stream: (o) => chatStream(req, o).finalMessage(),
+  };
   try {
+    for (const [mode, run] of Object.entries(modes)) {
+      const kv = memKV();
+      const base = { provider: "openrouter", apiKey: "t", aiBinding: { kv } };
+      await assert.rejects(run({ ...base, baseURL: caller, model: DEAD }), /does not exist/);
+      await run({ ...base, baseURL: caller }); // 默認模型 404 → 回落成功
+      assert.equal(kv.store.size, 0, `${mode}:自帶端點不可替全站下架模型`);
+      await assert.rejects(run({ ...base, baseURL: `${builtIn}/`, model: DEAD }), /does not exist/);
+      const map = JSON.parse(kv.store.get(DEAD_MODELS_KV_KEY));
+      assert.equal(typeof map.openrouter[DEAD], "number", `${mode}:內建端點照登記`);
+    }
     // 顯式指定 → 拋錯且登記。
     const kv1 = memKV();
     await assert.rejects(
-      chatComplete(
-        { kind: "chat", maxTokens: 10, system: [], messages: [{ role: "user", content: "hi" }] },
-        { provider: "openrouter", apiKey: "t", baseURL, model: DEAD, aiBinding: { kv: kv1 } },
-      ),
+      chatComplete(req, { provider: "openrouter", apiKey: "t", model: DEAD, aiBinding: { kv: kv1 } }),
       /does not exist/,
     );
     const m1 = JSON.parse(kv1.store.get(DEAD_MODELS_KV_KEY));
     assert.equal(typeof m1.openrouter[DEAD], "number");
     // 默認模型下架(非顯式) → 回落成功且登記:用 openrouter 自身默認模型作 dead。
     const kv2 = memKV();
-    const res = await chatComplete(
-      { kind: "chat", maxTokens: 10, system: [], messages: [{ role: "user", content: "hi" }] },
-      { provider: "openrouter", apiKey: "t", baseURL, aiBinding: { kv: kv2 } },
-    );
+    const res = await chatComplete(req, { provider: "openrouter", apiKey: "t", aiBinding: { kv: kv2 } });
     assert.equal(res.text, "ok");
     const m2 = JSON.parse(kv2.store.get(DEAD_MODELS_KV_KEY));
     assert.equal(typeof m2.openrouter["google/gemma-4-26b-a4b-it:free"], "number");

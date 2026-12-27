@@ -229,6 +229,15 @@ function deadRegistryName(name: string): string {
   return isMacProvider(name) ? "mac-llm" : name;
 }
 
+/**
+ * 404「模型不存在」→ 記入共用 KV,所有人的模型列表自動濾走。
+ * 只信內建端點:請求方自帶的端點講咩都得,唔可以替全站下架模型。
+ */
+async function noteDeadModel(err: unknown, name: string, def: ProviderDef, model: string, opts?: ProviderOptions): Promise<void> {
+  if (def.callerEndpoint || !isModelNotFoundError(err)) return;
+  await recordDeadModel(opts?.aiBinding?.kv, deadRegistryName(name), model);
+}
+
 // 默認走 Cloudflare Workers AI binding(免 key,跑在 CF 自家網絡,
 // 不受 Pollinations 免費 tier 在邊緣網絡的飄忽影響;每月 $2 硬預算守衛)。
 // binding 缺失(本地開發)時 provider 層會給出明確報錯,屆時切其它 provider 即可。
@@ -249,17 +258,37 @@ export function sameBaseUrl(a: string | undefined, b: string | undefined): boole
   return n(a) !== "" && n(a) === n(b);
 }
 
+/** 該 provider 會否用請求方自帶的 baseURL(anthropic / workers-ai 永遠只去官方端點 / binding)。 */
+export function acceptsCallerEndpoint(name: string): boolean {
+  const n = normalizeProviderName(name);
+  return n === "custom" || PROVIDERS[n]?.kind === "openai";
+}
+
+/** 內建 baseURL;custom 的「內建」= 服務端自己的 AI_BASE_URL。 */
+function builtInBaseUrl(name: string): string | undefined {
+  return name === "custom" ? process.env.AI_BASE_URL : PROVIDERS[name]?.baseURL;
+}
+
+/**
+ * 本次請求是否會打去請求方自己指定的端點。是 → 回應不可信:
+ * 不可帶服務端憑證(resolveDef),亦不可讀寫任何共用狀態(AI 緩存、下架模型登記)。
+ */
+export function usesCallerEndpoint(opts?: ProviderOptions): boolean {
+  const name = activeProviderName(opts);
+  const wanted = opts?.baseURL?.trim();
+  return !!wanted && acceptsCallerEndpoint(name) && !sameBaseUrl(wanted, builtInBaseUrl(name));
+}
+
 /**
  * 憑證規則(唯一把關處):服務端持有的 env key 與 Access token 只送往內建 baseURL
  * (custom 的「內建」= 服務端自己的 AI_BASE_URL)。請求方自帶 baseURL → callerEndpoint,
  * 只會收到請求方自己的 key。否則任何人都可以叫本站把 token 送去他的伺服器。
  */
 function resolveDef(name: string, opts?: ProviderOptions): ProviderDef {
+  const callerEndpoint = usesCallerEndpoint(opts);
   const wanted = opts?.baseURL?.trim();
   if (name === "custom") {
-    const own = process.env.AI_BASE_URL;
-    const callerEndpoint = !!wanted && !sameBaseUrl(wanted, own);
-    const baseURL = callerEndpoint ? wanted : own;
+    const baseURL = callerEndpoint ? wanted : builtInBaseUrl(name);
     if (!baseURL) throw new Error("custom 需要 baseURL(任意 OpenAI 兼容端点)");
     const model = opts?.model || process.env.AI_MODEL_REPORT || process.env.AI_MODEL_CHAT;
     if (!model) throw new Error("custom 需要模型名(model)");
@@ -275,9 +304,7 @@ function resolveDef(name: string, opts?: ProviderOptions): ProviderDef {
     };
   }
   const def = PROVIDERS[name]!;
-  // anthropic / workers-ai 不用 baseURL,永遠只去官方端點 / binding。
-  if (def.kind !== "openai" || !wanted || sameBaseUrl(wanted, def.baseURL)) return def;
-  return { ...def, baseURL: wanted, callerEndpoint: true };
+  return callerEndpoint ? { ...def, baseURL: wanted, callerEndpoint } : def;
 }
 
 function apiKeyFor(def: ProviderDef, opts?: ProviderOptions): string {
@@ -990,9 +1017,9 @@ export async function chatComplete(
   } catch (err) {
     // 默認模型被下架(404) → 動態回落到實時列表首個模型重試一次;
     // 顯式指定的模型 404 → 直接拋真實錯誤(用戶去設置裡換)。
-    // 無論哪種,先把下架模型記入 KV:下次拉模型列表時自動濾走(動態下架)。
+    // 無論哪種,內建端點的下架模型先記入 KV:下次拉模型列表時自動濾走(動態下架)。
     // Mac 登記統一歸 mac-llm 名下(列表按 mac-llm 過濾,見 deadRegistryName)。
-    if (isModelNotFoundError(err)) await recordDeadModel(opts?.aiBinding?.kv, deadRegistryName(name), preferred);
+    await noteDeadModel(err, name, def, preferred, opts);
     if (!isModelNotFoundError(err) || isModelExplicit(req.kind, opts)) throw err;
     const res = await complete(
       await fallbackModel(def.baseURL, apiKey, err, accessHeaders),
@@ -1049,8 +1076,8 @@ export function chatStream(req: CompletionRequest, opts?: ProviderOptions): Text
     } catch (err) {
       // 默認模型被下架(404) → 動態回落到實時列表首個模型重試一次(懶啟動內);
       // 顯式指定的模型 404 → 直接拋真實錯誤。
-      // 無論哪種,先把下架模型記入 KV:下次拉模型列表時自動濾走(動態下架)。
-      if (isModelNotFoundError(err)) await recordDeadModel(opts?.aiBinding?.kv, deadRegistryName(name), preferred);
+      // 無論哪種,內建端點的下架模型先記入 KV:下次拉模型列表時自動濾走(動態下架)。
+      await noteDeadModel(err, name, def, preferred, opts);
       if (!isModelNotFoundError(err) || explicit) throw err;
       return open(await fallbackModel(def.baseURL, apiKey, err, accessHeaders));
     }
