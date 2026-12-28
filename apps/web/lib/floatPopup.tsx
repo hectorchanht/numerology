@@ -13,6 +13,7 @@ import {
   flip,
   offset,
   shift,
+  size,
   useFloating,
   type Placement,
 } from "@floating-ui/react";
@@ -23,6 +24,8 @@ import {
  * strategy "fixed" 使其逃出 overflow 容器;autoUpdate 在 scroll/resize 時重算。
  * 在 360px 窄屏同樣有效(shift 會把彈窗推回可視區)。
  */
+
+const CARD_MAX_HEIGHT = "60vh, 420px";
 
 export interface FloatPopup {
   open: boolean;
@@ -41,7 +44,13 @@ export function useFloatPopup(
   const { refs, floatingStyles } = useFloating({
     placement,
     strategy: "fixed",
-    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
+    middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 }), size({
+      padding: 8,
+      // 上下兩邊都不夠高時,收窄到實際可用高度,卡內 scroll(長模型清單實證:頂部會被切走)。
+      apply: ({ availableHeight, elements }) => {
+        elements.floating.style.maxHeight = `min(${CARD_MAX_HEIGHT}, ${Math.max(120, Math.floor(availableHeight))}px)`;
+      },
+    })],
     whileElementsMounted: autoUpdate,
   });
 
@@ -81,7 +90,7 @@ const CARD_STYLE: CSSProperties = {
   minWidth: "220px",
   maxWidth: "300px",
   /* 彈窗再長都唔可以高過 viewport:flip + shift 先有位走;超出就卡內 scroll。 */
-  maxHeight: "min(60vh, 420px)",
+  maxHeight: `min(${CARD_MAX_HEIGHT})`,
   overflowY: "auto",
   background: "var(--card-2)",
   border: "1px solid var(--label-2)",

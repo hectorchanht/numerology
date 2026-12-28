@@ -70,7 +70,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       }
     }
     if (SHOT) fs.writeFileSync(SHOT, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
-    const ok = mode.ok(text);
+    // 開住的卡片要完整留在畫面內(長清單在卡內 scroll)
+    const inView = !mode.pill || await ev(`(() => { const r = document.querySelector(".ai-picker")?.closest('[role="dialog"]')?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight; })()`);
+    if (!inView) console.log("card outside the viewport");
+    const ok = mode.ok(text) && inView;
     console.log(text || "(nothing rendered)");
     console.log(ok ? "PASS" : "FAIL");
     process.exitCode = ok ? 0 : 1;
