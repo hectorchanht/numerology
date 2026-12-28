@@ -205,23 +205,22 @@ export function castLiurenKe(p: { dayGan: string; dayZhi: string; hourZhi: strin
   };
 }
 
-/** lunar-javascript 簡體中氣名 → 繁體 */
-const ZQ_TRAD: Record<string, string> = { 谷雨: "穀雨", 小满: "小滿", 处暑: "處暑" };
+/** 十二中氣,冬至起。節氣表依時序由大雪排起,故奇數位即中氣:按位取名,不比對 lunar-javascript 之簡體鍵。 */
+const ZHONG_QI = ["冬至", "大寒", "雨水", "春分", "穀雨", "小滿", "夏至", "大暑", "處暑", "秋分", "霜降", "小雪"] as const;
 
 /** 大六壬起課。at 缺省 = 出生時刻(有經度用真太陽時,同八字)。中氣按交氣時刻換將。 */
 export function castLiuren(input: BirthInput, at?: { year: number; month: number; day: number; hour: number; minute?: number }): LiurenResult {
   const t = at ? { ...at, minute: at.minute ?? 0 } : resolveBirthDateTime(input);
   const ec = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, 0).getLunar().getEightChar();
   const ms = Date.UTC(t.year, t.month - 1, t.day, t.hour, t.minute);
-  // 每年表只以中文鍵記上年冬至起之節氣,當年十二月冬至用拼音鍵 DONG_ZHI;故掃前後三年,只取中文鍵
+  // 每年表由上年大雪排至翌年驚蟄;掃前後三年,相鄰兩年表重疊之中氣同名同時
   let zhongQi = "";
   let best = -Infinity;
   for (const y of [t.year - 1, t.year, t.year + 1]) {
-    for (const [name, s] of Object.entries(Solar.fromYmd(y, 6, 1).getLunar().getJieQiTable())) {
-      const trad = ZQ_TRAD[name] ?? name;
-      if (!(trad in LIUREN_YUEJIANG)) continue;
+    for (const [i, s] of Object.values(Solar.fromYmd(y, 6, 1).getLunar().getJieQiTable()).entries()) {
+      if (i % 2 === 0) continue;
       const m = Date.UTC(s.getYear(), s.getMonth() - 1, s.getDay(), s.getHour(), s.getMinute(), s.getSecond());
-      if (m <= ms && m > best) { best = m; zhongQi = trad; }
+      if (m <= ms && m > best) { best = m; zhongQi = ZHONG_QI[((i - 1) / 2) % 12]!; }
     }
   }
   const r = castLiurenKe({ dayGan: ec.getDayGan(), dayZhi: ec.getDayZhi(), hourZhi: ec.getTimeZhi(), yueJiang: LIUREN_YUEJIANG[zhongQi]! });

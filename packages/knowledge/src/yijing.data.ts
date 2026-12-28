@@ -1,6 +1,6 @@
 /**
- * 六十四卦知識庫(文王卦序)——生成文件,勿手改。
- * 生成器: scripts/gen-yijing-data.py
+ * 六十四卦知識庫(文王卦序)——定稿,本檔即正本;勘誤直接改此檔。
+ * 原由一次性生成器 scripts/gen-yijing-data.py 產出,已移除(見 git 歷史 7572848)。
  * 來源與授權(已標註、可商用):
  *  1. 卦辭/384 爻辭/大象辭 — crane1102/iching-llm (MIT)
  *     backend/iching_texts.py,通行本《周易》公版古籍,無版權問題。

@@ -51,6 +51,20 @@ test("中氣交接:2024 秋分交氣前一分鐘巳將、後一分鐘辰將", ()
   assert.equal(after.zhongQi, "秋分");
 });
 
+test("十二中氣各起一課:節氣後三日,中氣名與月將按書表(含穀雨、小滿、處暑)", () => {
+  const birth = { year: 1990, month: 5, day: 15, hour: 12, gender: "男" };
+  const cases = [
+    [1, 23, "大寒", "子"], [2, 22, "雨水", "亥"], [3, 23, "春分", "戌"], [4, 23, "穀雨", "酉"],
+    [5, 24, "小滿", "申"], [6, 24, "夏至", "未"], [7, 26, "大暑", "午"], [8, 26, "處暑", "巳"],
+    [9, 26, "秋分", "辰"], [10, 26, "霜降", "卯"], [11, 25, "小雪", "寅"], [12, 25, "冬至", "丑"],
+  ];
+  for (const year of [1950, 2024, 2025]) for (const [month, day, zhongQi, zhi] of cases) {
+    const r = castLiuren(birth, { year, month, day, hour: 10 });
+    assert.deepEqual([r.zhongQi, r.yueJiang.zhi], [zhongQi, zhi], `${year}-${month}-${day}`);
+    assert.equal(json.yuejiang.values[r.zhongQi], zhi);
+  }
+});
+
 test("子時:日干支同八字日柱", () => {
   const input = { year: 1990, month: 5, day: 15, hour: 23, minute: 30, gender: "男" };
   assert.equal(castLiuren(input).dayGanZhi, castChart(input).bazi.fourPillars.day.ganZhi);
