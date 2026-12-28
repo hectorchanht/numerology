@@ -1,5 +1,5 @@
 import { listModels, ModelListError, MODEL_LIST_URLS } from "@dawn-studio/ai-cache";
-import { deadModelIds, normDeadModelId, providerBaseUrl, readDeadModels, sameBaseUrl } from "@numerology/ai";
+import { deadModelIds, normDeadModelId, providerBaseUrl, providerNeedsKey, readDeadModels, sameBaseUrl } from "@numerology/ai";
 import { filterRetired, isMacProvider } from "./providerMeta.js";
 
 /**
@@ -62,7 +62,8 @@ export async function fetchProviderModels(
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     // Mac 經 Cloudflare Access:403 係閘口擋咗,唔係用戶要填 key。
-    const needsKey = err instanceof ModelListError && err.needsKey && !isMacProvider(name);
+    // 未填 key 時各家答法不一(Gemini 回 404),按註冊表判斷。
+    const needsKey = !isMacProvider(name) && ((err instanceof ModelListError && err.needsKey) || (!opts.key?.trim() && providerNeedsKey(name)));
     return { provider: name, models: [], error, ...(needsKey ? { needsKey } : {}) };
   }
 }

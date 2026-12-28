@@ -2,6 +2,7 @@ import { test} from "node:test";
 import assert from "node:assert/strict";
 import { chatStream, chatComplete} from "../dist/client.js";
 import { budgetMonthKey, BUDGET_NEURONS} from "../dist/budget.js";
+import { DEAD_MODELS_KV_KEY } from "../dist/deadModels.js";
 import { sseStream } from "./sse.mjs";
 
 function memKv(seed = {}) {
@@ -172,4 +173,14 @@ test("workers-ai:非流式 choices 亦讀到", async () => {
   const ai = { run: async () => ({ choices: [{ message: { content: "丙", reasoning_content: "x" } }], usage: { neurons: 1 } }) };
   const r = await chatComplete({ kind: "chat", system: SYSTEM, messages: MSGS, maxTokens: 100 }, { provider: "workers-ai", model: "@cf/v/m", aiBinding: { ai, kv: memKv() } });
   assert.equal(r.text, "丙");
+});
+
+test("workers-ai:本站帳戶跑不到的模型登記下架,真實錯誤照拋;一般故障不登記", async () => {
+  const kv = memKv();
+  const fail = (msg) => ({ run: async () => { throw new Error(msg); } });
+  const req = { kind: "chat", system: SYSTEM, messages: MSGS, maxTokens: 100 };
+  await assert.rejects(chatComplete(req, { provider: "workers-ai", model: "@cf/v/locked", aiBinding: { ai: fail("5018: This account is not allowed to access @cf/v/locked."), kv } }), /5018: This account/);
+  await assert.rejects(ask("@cf/v/gone", fail("5007: No such model @cf/v/gone"), kv).finalMessage(), /5007/);
+  await assert.rejects(ask("@cf/v/busy", fail("3040: Capacity temporarily exceeded"), kv).finalMessage(), /3040/);
+  assert.deepEqual(Object.keys(JSON.parse(await kv.get(DEAD_MODELS_KV_KEY))["workers-ai"]), ["@cf/v/locked", "@cf/v/gone"]);
 });

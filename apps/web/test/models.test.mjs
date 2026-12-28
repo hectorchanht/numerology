@@ -65,6 +65,8 @@ test("models:請求方 baseUrl 照用;anthropic / workers-ai 只去官方端點"
 test("models:401 标记 needsKey;Mac 被 Access 擋(403)唔係要 key", async () => {
   const deny = (s) => ({ fetchImpl: stubFetch(async () => jsonResponse(s, { error: "nope" })) });
   assert.deepEqual(await fetchProviderModels("glm", deny(401)), { provider: "glm", models: [], error: "nope (HTTP 401)", needsKey: true });
+  assert.equal((await fetchProviderModels("gemini", deny(404))).needsKey, true, "冇 key:Gemini 回 404 都係要 key");
+  assert.equal((await fetchProviderModels("gemini", { key: "k", ...deny(404) })).needsKey, undefined);
   assert.deepEqual(await fetchProviderModels("mac-llm", deny(403)), { provider: "mac-llm", models: [], error: "nope (HTTP 403)" });
 });
 

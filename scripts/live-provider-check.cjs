@@ -55,6 +55,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(1800);
     let text = "";
     if (mode.waitS === 0) {
+      await ev(`document.querySelector(${JSON.stringify(mode.pill || ".ai-pills .pill")})?.scrollIntoView({ block: "center" })`);
+      await sleep(300);
       await ev(`document.querySelector(${JSON.stringify(mode.pill || ".ai-pills .pill")})?.click()`);
       await sleep(700);
       for (let i = 0; i < 24 && await ev(`!!document.querySelector(".ai-picker-spinner")`); i++) await sleep(500);

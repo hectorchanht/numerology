@@ -861,6 +861,15 @@ function workersAiNeurons(u: WorkersAiSseUsage | null | undefined): number | und
 const REASONING_ROOM = 3000;
 const workersAiMaxTokens = (model: string, max: number) => (model === WORKERS_AI_DEFAULT_MODEL ? max : max + REASONING_ROOM);
 
+/**
+ * Cloudflare 目錄有列、但本站帳戶跑不到的模型(5007 無此模型 / 4003 未有配置 / 5018 帳戶無權)
+ * → 登記下架,選單自動濾走,30 日後再試。真實錯誤照拋。
+ */
+async function noteUnusableWorkersAi(err: unknown, kv: BudgetKV, model: string): Promise<void> {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/\b(?:5007|4003|5018):/.test(msg)) await recordDeadModel(kv, "workers-ai", model);
+}
+
 const noAnswerError = (model: string) => new Error(`${model} 沒有輸出正文,請重試或換另一個模型`);
 
 /**
@@ -924,6 +933,7 @@ class WorkersAITextStream implements TextStream {
       if (!this.fullText.trim()) throw noAnswerError(model);
       return { text: this.fullText, neurons: this.neurons };
     } catch (err) {
+      await noteUnusableWorkersAi(err, kv, model);
       this.emitError(err);
       throw err;
     }
@@ -991,6 +1001,9 @@ export async function chatComplete(
       messages: toWorkersAiMessages(system, req.messages),
       max_tokens: workersAiMaxTokens(model, req.maxTokens),
       ...workersAiDecodeParams(),
+    }).catch(async (err: unknown) => {
+      await noteUnusableWorkersAi(err, kv, model);
+      throw err;
     })) as WorkersAiReply;
     const text = workersAiText(res);
     const neurons = workersAiNeurons(res.usage) ?? 0;
