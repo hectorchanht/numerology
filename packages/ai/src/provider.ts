@@ -5,7 +5,9 @@ import {
   checkBudget,
   recordUsage,
   type BudgetKV,
+  USD_PER_1K_NEURONS,
 } from "./budget.js";
+import { listModels } from "@dawn-studio/ai-cache";
 import { recordDeadModel } from "./deadModels.js";
 import { WORKERS_AI_DEFAULT_MODEL } from "./workersAiModels.js";
 
@@ -168,10 +170,10 @@ const PROVIDERS: Record<string, ProviderDef> = {
   },
   groq: {
     kind: "openai",
-    label: "Groq Llama-3.3-70B(免费)",
+    label: "Groq(免费)",
     keys: ["GROQ_API_KEY"],
     baseURL: "https://api.groq.com/openai/v1",
-    models: { report: "llama-3.3-70b-versatile", chat: "llama-3.3-70b-versatile" },
+    models: { report: "openai/gpt-oss-120b", chat: "openai/gpt-oss-120b" },
     signup: "https://console.groq.com/keys",
     free: true,
   },
@@ -379,15 +381,7 @@ async function fetchLiveModelIds(
   apiKey: string,
   extraHeaders?: Record<string, string>,
 ): Promise<string[]> {
-  const res = await fetch(`${baseURL.replace(/\/+$/, "")}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}`, ...(extraHeaders ?? {}) },
-  });
-  if (!res.ok) throw new Error(`模型列表请求失败(HTTP ${res.status})`);
-  const data = (await res.json()) as { data?: { id?: string }[] };
-  const list = Array.isArray(data.data) ? data.data : [];
-  return list
-    .map((m) => m?.id)
-    .filter((id): id is string => typeof id === "string" && id.length > 0);
+  return (await listModels("custom", { baseUrl: baseURL, apiKey, headers: extraHeaders })).map((m) => m.id);
 }
 
 /**
@@ -838,6 +832,37 @@ interface WorkersAiSseUsage {
   neurons?: number;
 }
 
+/** Workers AI 的回應(或一個 SSE 事件):舊式 `response`,或新模型的 OpenAI 式 `choices`。 */
+interface WorkersAiReply {
+  response?: unknown;
+  choices?: { message?: { content?: unknown }; delta?: { content?: unknown } }[];
+  usage?: WorkersAiSseUsage | null;
+}
+
+/** 正文;`reasoning` 欄是模型自己的筆記,不當答案。 */
+function workersAiText(r: WorkersAiReply): string {
+  const c = r.choices?.[0];
+  const v = r.response ?? c?.delta?.content ?? c?.message?.content;
+  // 純數字的 token 會以 JSON number 送來。
+  return typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+}
+
+/**
+ * 本次用量(neurons)。部分模型只報 token 不報 neurons:按現時目錄最貴的文字模型價
+ * ($5 / 1M tokens)估,寧可多計,$2 硬上限才守得住。
+ */
+function workersAiNeurons(u: WorkersAiSseUsage | null | undefined): number | undefined {
+  if (typeof u?.neurons === "number" && Number.isFinite(u.neurons) && u.neurons >= 0) return u.neurons;
+  const tokens = u?.total_tokens ?? (u?.prompt_tokens ?? 0) + (u?.completion_tokens ?? 0);
+  return tokens > 0 ? ((tokens / 1e6) * 5 * 1000) / USD_PER_1K_NEURONS : undefined;
+}
+
+/** 會先思考的模型把思考計入 token 上限:非預設模型多留位,免得未出正文已撞頂。 */
+const REASONING_ROOM = 3000;
+const workersAiMaxTokens = (model: string, max: number) => (model === WORKERS_AI_DEFAULT_MODEL ? max : max + REASONING_ROOM);
+
+const noAnswerError = (model: string) => new Error(`${model} 沒有輸出正文,請重試或換另一個模型`);
+
 /**
  * 把 Workers AI binding 的 SSE 流(`data: {"response":"..."}` … `data: [DONE]`)
  * 包成統一的 TextStream。懶啟動:首次 finalMessage() 才真正請求,
@@ -890,12 +915,13 @@ class WorkersAITextStream implements TextStream {
       const fullMessages = toWorkersAiMessages(system, messages);
       const stream = (await binding.run(model, {
         messages: fullMessages,
-        max_tokens: maxTokens,
+        max_tokens: workersAiMaxTokens(model, maxTokens),
         stream: true,
         ...workersAiDecodeParams(),
       })) as ReadableStream<Uint8Array>;
       await this.pump(stream);
       await recordUsage(kv, this.neurons);
+      if (!this.fullText.trim()) throw noAnswerError(model);
       return { text: this.fullText, neurons: this.neurons };
     } catch (err) {
       this.emitError(err);
@@ -929,15 +955,15 @@ class WorkersAITextStream implements TextStream {
       if (!t.startsWith("data:")) continue;
       const payload = t.slice(5).trim();
       if (!payload || payload === "[DONE]") continue;
-      let obj: { response?: unknown; usage?: WorkersAiSseUsage };
+      let obj: WorkersAiReply;
       try {
-        obj = JSON.parse(payload) as { response?: unknown; usage?: WorkersAiSseUsage };
+        obj = JSON.parse(payload) as WorkersAiReply;
       } catch {
         continue; // 極少數情況下的殘缺塊,跳過(文本已在前塊發出)
       }
-      if (typeof obj.response === "string" && obj.response) this.emitText(obj.response);
-      const n = obj.usage?.neurons;
-      if (typeof n === "number" && Number.isFinite(n) && n >= 0) this.neurons = n;
+      const text = workersAiText(obj);
+      if (text) this.emitText(text);
+      this.neurons = workersAiNeurons(obj.usage) ?? this.neurons;
     }
   }
 
@@ -963,12 +989,13 @@ export async function chatComplete(
     await checkBudget(kv);
     const res = (await ai.run(model, {
       messages: toWorkersAiMessages(system, req.messages),
-      max_tokens: req.maxTokens,
+      max_tokens: workersAiMaxTokens(model, req.maxTokens),
       ...workersAiDecodeParams(),
-    })) as { response?: unknown; usage?: WorkersAiSseUsage };
-    const text = typeof res.response === "string" ? res.response : "";
-    const neurons = typeof res.usage?.neurons === "number" ? res.usage.neurons : 0;
+    })) as WorkersAiReply;
+    const text = workersAiText(res);
+    const neurons = workersAiNeurons(res.usage) ?? 0;
     await recordUsage(kv, neurons);
+    if (!text.trim()) throw noAnswerError(model);
     return {
       text,
       usage: {
@@ -1142,7 +1169,7 @@ export function listProviders(): ProviderMeta[] {
   ];
 }
 
-/** 給 /api/models 用的 baseURL 查詢(anthropic/custom 無標準 /models 端點 → undefined)。退役 alias 先正規化。 */
+/** 給 /api/models 用的 baseURL 查詢(workers-ai / anthropic / custom → undefined)。退役 alias 先正規化。 */
 export function providerBaseUrl(name: string): string | undefined {
   const def = PROVIDERS[normalizeProviderName(name)];
   if (!def || def.kind !== "openai") return undefined;

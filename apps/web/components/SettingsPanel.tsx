@@ -1,29 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { type AiSettings, DEFAULT_AI, loadAi, saveAi, AI_SETTINGS_EVENT } from "@/lib/aiSettings";
+import { type AiSettings, DEFAULT_AI, currentKey, loadAi, saveAi, AI_SETTINGS_EVENT } from "@/lib/aiSettings";
 import { useLocale, LocaleSwitch, type TKey } from "@/lib/i18n";
 import { go } from "@/lib/nav";
 import { Icon } from "@/components/Icon";
 import {
   PROVIDER_META,
-  STATIC_MODELS,
   FILTER_LABEL_KEYS,
   COST_LABEL_KEYS,
   filterProviders,
   filterModels,
-  filterRetired,
-  isMacProvider,
-  isRecommended,
-  staticModelEntries,
   type ProviderFilter,
 } from "@/lib/providerMeta";
-import { readModelsCache, writeModelsCache } from "@/lib/modelsCache";
-
-interface ModelOption {
-  id: string;
-  free?: boolean;
-}
+import { hasModel, pickerModels } from "@/lib/modelsClient";
+import { useProviderModels } from "@/lib/useProviderModels";
+import { ModelListState } from "@/components/ModelListState";
 
 const FILTER_ORDER: ProviderFilter[] = ["all", "nokey", "free", "paid", "recommended"];
 
@@ -31,10 +23,9 @@ export function SettingsPanel() {
   const { t } = useLocale();
   const [value, setValue] = useState<AiSettings>(DEFAULT_AI);
   const [filter, setFilter] = useState<ProviderFilter>("all");
-  const [models, setModels] = useState<ModelOption[]>([]);
-  const [modelsSource, setModelsSource] = useState<string>("static");
-  /** models 呢個列表屬於邊個 provider(同 models 一齊更新,唔好分開)。 */
-  const [modelsProvider, setModelsProvider] = useState<string>("");
+  // 模型列表:實時向 provider 查;key 一改即重查。
+  const list = useProviderModels(value.provider, currentKey(value));
+  const { models, provider: modelsProvider } = list;
 
   // SettingsPanel 成日 mount 住(切 screen 只係隱藏),經 pills 改完設定要即時跟到,
   // 否則設定頁顯示舊值,一改嘢就會用舊值覆寫 pills 嘅改動。
@@ -52,80 +43,19 @@ export function SettingsPanel() {
   // 頂部 filter 同時是模型 filter:免費/付費作用於模型下拉;推薦只留實測可用的高性價比模型。
   // 推薦模型置頂:長列表裡好用的先看到,其餘原序在後(不移除任何選項,不觸發自動切換)。
   const visibleModels = useMemo(
-    () =>
-      [...filterModels(models, filter, value.provider)].sort(
-        (a, b) =>
-          Number(isRecommended(value.provider, b.id)) - Number(isRecommended(value.provider, a.id)),
-      ),
+    () => pickerModels(filterModels(models, filter, value.provider), value.provider, ""),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [models, filter, value.provider],
   );
 
-  // 當前選中的 model 若被 filter 濾掉(或已不在列表中) → 自動切到第一個可見。
-  // 注意:SettingsPanel 成日 mount 住,reload 時 value 先由 DEFAULT_AI 載入真值,
-  // models 有一 render 仲係舊 provider 嘅表——唔對齊就唔好判斷,否則會誤殺
-  // 用戶啱啱經 pills 揀好嘅 model(先錯切去舊 provider 首個,再錯切去新 provider 首個)。
+  // 選中的 model 已不在 provider 的即時列表 → 改回預設;只是被 filter 濾走 → 切到第一個可見。
+  // 只按「即時查到、而且屬於當前 provider」的列表判斷:查詢中或失敗時不動用戶的選擇。
   useEffect(() => {
-    if (value.provider === "custom" || visibleModels.length === 0) return;
-    if (modelsProvider !== value.provider) return;
-    if (value.model && visibleModels.some((m) => m.id === value.model)) return;
-    const first = visibleModels[0]!.id;
-    if (value.model !== first) set({ model: first });
+    if (!value.model || value.provider === "custom" || list.loading || list.error) return;
+    if (modelsProvider !== value.provider || hasModel(visibleModels, value.model)) return;
+    set({ model: hasModel(models, value.model) ? visibleModels[0]!.id : "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleModels, value.provider, modelsProvider]);
-
-  // 模型列表:緩存 → /api/models 動態拉取 → 靜態備選。
-  // Mac provider 緩存 TTL 只有 60s,且即使有緩存都 background revalidate(SWR),保持即時。
-  useEffect(() => {
-    const provider = value.provider;
-    const statics = staticModelEntries(STATIC_MODELS[provider] ?? []);
-    const cached = readModelsCache(provider);
-    const isMac = isMacProvider(provider);
-    if (cached && cached.models.length > 0) {
-      // 舊緩存可能含已下架模型,讀出即過濾(下次拉取後緩存自然乾淨)。
-      setModels(filterRetired(cached.models));
-      setModelsSource(cached.source);
-      setModelsProvider(provider);
-      if (!isMac) return;
-    } else {
-      setModels(statics);
-      setModelsSource("static");
-      setModelsProvider(provider);
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const headers: Record<string, string> = {};
-        // 取當前 provider 名下的 key(沒填 → 不帶頭,不拿別的 provider 的 key 頂替)。
-        const k = (value.keys[value.provider] ?? "").trim();
-        if (k) headers["X-AI-Key"] = k;
-        const res = await fetch(`/api/models?provider=${encodeURIComponent(provider)}`, {
-          headers,
-          ...(isMac ? { cache: "no-store" as const } : {}),
-        });
-        if (!res.ok) return;
-        const data = (await res.json()) as { models?: ModelOption[]; source?: string; offline?: boolean };
-        if (cancelled || !Array.isArray(data.models) || data.models.length === 0) return;
-        setModels(data.models);
-        const src = data.offline
-          ? "offline"
-          : data.source === "live"
-            ? "live"
-            : data.source === "verified-static"
-              ? "verified-static"
-              : "static";
-        setModelsSource(src);
-        setModelsProvider(provider);
-        writeModelsCache(provider, data.models, src === "offline" ? "static" : src);
-      } catch {
-        /* 保持靜態備選 */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value.provider]);
+  }, [visibleModels, value.provider, list]);
 
   function set(patch: Partial<AiSettings>) {
     const next = { ...value, ...patch };
@@ -134,8 +64,7 @@ export function SettingsPanel() {
   }
 
   function selectProvider(p: string) {
-    const first = filterModels(staticModelEntries(STATIC_MODELS[p] ?? []), filter, p)[0]?.id ?? "";
-    set({ provider: p, model: first });
+    set({ provider: p, model: "" });
   }
 
   function selectFilter(f: ProviderFilter) {
@@ -149,21 +78,12 @@ export function SettingsPanel() {
 
   const visible = filterProviders(filter);
   const meta = PROVIDER_META.find((p) => p.name === value.provider) ?? PROVIDER_META[0]!;
-  const modelLabel = (m: ModelOption): string => {
+  const modelLabel = (m: { id: string; free?: boolean }): string => {
     const key = `settings.m.${m.id}` as TKey;
     const hit = t(key);
     const base = hit === key ? m.id : hit;
     return m.free ? `${base} (${t("settings.freeTag")})` : base;
   };
-  const sourceLabel =
-    modelsSource === "live"
-      ? t("settings.models.live")
-      : modelsSource === "offline"
-        ? t("settings.models.offline")
-        : modelsSource === "verified-static"
-          ? t("settings.models.verified")
-          : t("settings.models.static");
-
   return (
     <>
       <h1 className="large">{t("settings.title")}</h1>
@@ -257,25 +177,24 @@ export function SettingsPanel() {
               />
             </label>
           </>
-        ) : visibleModels.length > 0 ? (
-          <label className="row plain stack" htmlFor="model2">
-            <span className="lbl">
-              {t("settings.model")}
-              <span className="sub">{sourceLabel}</span>
-            </span>
+        ) : (
+          <div className="row plain stack">
+            <label className="lbl" htmlFor="model2">{t("settings.model")}</label>
+            <ModelListState list={list} hasKey={currentKey(value) !== ""} />
             <select
               id="model2"
-              value={value.model || visibleModels[0]!.id}
+              value={value.model}
               onChange={(e) => set({ model: e.target.value })}
             >
-              {visibleModels.map((m) => (
+              <option value="">{t("settings.models.default")}</option>
+              {pickerModels(visibleModels, value.provider, value.model).map((m) => (
                 <option key={m.id} value={m.id}>
                   {modelLabel(m)}
                 </option>
               ))}
             </select>
-          </label>
-        ) : null}
+          </div>
+        )}
       </div>
       <p className="note">{t(meta.noteKey)}</p>
 

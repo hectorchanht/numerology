@@ -6,7 +6,6 @@ import {
   COST_LABEL_KEYS,
   filterProviders,
   filterModels,
-  staticModelEntries,
 } from "../test-dist/providerMeta.js";
 import { STRINGS, LOCALES } from "../test-dist/i18n.js";
 
@@ -124,13 +123,6 @@ test("filterModels:空列表保持空", () => {
   assert.deepEqual(filterModels([], "paid"), []);
 });
 
-test("staticModelEntries::free 后缀标 free:true", () => {
-  assert.deepEqual(staticModelEntries(["google/gemma-4-31b-it:free", "glm-4-flash"]), [
-    { id: "google/gemma-4-31b-it:free", free: true },
-    { id: "glm-4-flash" },
-  ]);
-});
-
 test("recommend:isRecommended 按 provider 判定", async () => {
   const { isRecommended } = await import("../test-dist/providerMeta.js");
   assert.equal(isRecommended("gemini", "gemini-3.8-flash"), true);
@@ -172,25 +164,21 @@ test("retired:filterRetired 移除下架模型(models/ 前缀对齐),空结果�
 });
 
 test("providerMeta:mac-mlx 已退役:PROVIDER_META 无此条目,isMacProvider 仍认旧名(alias)", async () => {
-  const { PROVIDER_META, RECOMMENDED_MODELS, STATIC_MODELS, isMacProvider } = await import("../test-dist/providerMeta.js");
+  const { PROVIDER_META, RECOMMENDED_MODELS, isMacProvider } = await import("../test-dist/providerMeta.js");
   assert.equal(PROVIDER_META.find((p) => p.name === "mac-mlx"), undefined);
   assert.equal(RECOMMENDED_MODELS["mac-mlx"], undefined);
-  assert.equal(STATIC_MODELS["mac-mlx"], undefined);
   // 舊名只作 back-compat alias:Mac 待遇(Access 頭/即時列表/短緩存)不丟。
   assert.equal(isMacProvider("mac-llm"), true);
   assert.equal(isMacProvider("mac-mlx"), true);
   assert.equal(isMacProvider("glm"), false);
 });
 
-test("providerMeta:mac-llm 免 key 免费组,推荐含 qwen3:30b/8b,静态为 Ollama 7 个", async () => {
-  const { PROVIDER_META, RECOMMENDED_MODELS, STATIC_MODELS } = await import("../test-dist/providerMeta.js");
+test("providerMeta:mac-llm 免 key 免费组,推荐含 qwen3:30b/8b", async () => {
+  const { PROVIDER_META, RECOMMENDED_MODELS } = await import("../test-dist/providerMeta.js");
   const m = PROVIDER_META.find((p) => p.name === "mac-llm");
   assert.ok(m, "mac-llm in PROVIDER_META");
   assert.equal(m.group, "nokey");
   assert.equal(m.cost, "free");
   assert.equal(m.needsKey, false);
   assert.deepEqual(RECOMMENDED_MODELS["mac-llm"], ["qwen3:30b", "qwen3:8b"]);
-  assert.deepEqual(STATIC_MODELS["mac-llm"], [
-    "qwen3:30b", "qwen3:8b", "qwen3:14b", "qwen3:32b", "gpt-oss:20b", "deepseek-r1:14b", "gemma3:12b",
-  ]);
 });

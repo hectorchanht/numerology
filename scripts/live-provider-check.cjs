@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 已部署站點上驗證 AI provider:錯誤原因、選單、Mac 推理模型。說明見 docs/live-provider-check.md。
-// 用法:node scripts/live-provider-check.cjs <badkey|picker|mac> [base-url] [screenshot.png]
+// 用法:node scripts/live-provider-check.cjs <badkey|picker|mac|models|modeladd|modelerr> [base-url] [screenshot.png]
 // 瀏覽器驅動:agent-board chrome.js(CHROME_JS 可覆寫路徑)。退出碼 0 = pass,1 = fail。
 const path = require("path");
 const os = require("os");
@@ -17,8 +17,17 @@ const MODES = {
   mac: { ai: { provider: "mac-llm", keys: {}, model: "qwen3:30b" }, waitS: 240,
     ok: (t) => t.startsWith("ANSWER") && !/<think>|用戶要求|使用者要求|首先[,，]/.test(t) },
 };
+// 開模型 pill:provider 即時列表 / 加減模型即反映(假 /api/models 回應)/ 錯 key 見到 provider 原話
+const pill = ".ai-pills .pill.model";
+MODES.models = { ai: { provider: "workers-ai", keys: {}, model: "" }, waitS: 0, pill,
+  ok: (t) => /即時列表/.test(t) && t.split(" | ").length > 10 };
+MODES.modeladd = { ai: { provider: "workers-ai", keys: {}, model: "" }, waitS: 0, pill,
+  answer: { provider: "workers-ai", models: [{ id: "@cf/v/just-added" }] },
+  ok: (t) => /即時列表/.test(t) && /just-added/.test(t) && !/llama|gpt-oss/.test(t) };
+MODES.modelerr = { ai: { provider: "groq", keys: { groq: "gsk-invalid-key" }, model: "" }, waitS: 0, pill,
+  ok: (t) => /讀取模型清單失敗: Invalid API Key \(HTTP 401\)/.test(t) && !/gsk-invalid/.test(t) };
 const mode = MODES[process.argv[2]];
-if (!mode) { console.error("usage: live-provider-check.cjs <badkey|picker|mac> [base-url] [screenshot.png]"); process.exit(2); }
+if (!mode) { console.error("usage: live-provider-check.cjs <badkey|picker|mac|models|modeladd|modelerr> [base-url] [screenshot.png]"); process.exit(2); }
 const BASE = (process.argv[3] || "https://numerology.dawnstudio.app").replace(/\/$/, "");
 const SHOT = process.argv[4];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,14 +46,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await send("Page.addScriptToEvaluateOnNewDocument", {
       source: `if(!localStorage.getItem("mingli.ai.v1"))localStorage.setItem("mingli.ai.v1",${JSON.stringify(saved)})`,
     });
+    if (mode.answer) await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `{ const real = window.fetch; window.fetch = (u, i) => String(u).includes("/api/models?") ? Promise.resolve(new Response(${JSON.stringify(JSON.stringify(mode.answer))})) : real(u, i); }`,
+    });
     await send("Page.navigate", { url: `${BASE}/yijing/meihua` });
     await sleep(5000);
     await ev(`[...document.querySelectorAll("button.btn")].find((x) => /起卦/.test(x.textContent))?.click()`);
     await sleep(1800);
     let text = "";
     if (mode.waitS === 0) {
-      await ev(`document.querySelector(".ai-pills .pill")?.click()`);
+      await ev(`document.querySelector(${JSON.stringify(mode.pill || ".ai-pills .pill")})?.click()`);
       await sleep(700);
+      for (let i = 0; i < 24 && await ev(`!!document.querySelector(".ai-picker-spinner")`); i++) await sleep(500);
       text = (await ev(`document.querySelector(".ai-picker")?.innerText.replace(/\\n/g, " | ")`)) || "";
     } else {
       await ev(`document.querySelector(".yj-ai button.btn")?.click()`);

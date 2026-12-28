@@ -1,153 +1,85 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEAD_MODELS_KV_KEY } from "@numerology/ai";
-import { fetchProviderModels, staticModelsFor } from "../test-dist/models.js";
-import { PROVIDER_META, STATIC_MODELS, FILTER_LABEL_KEYS } from "../test-dist/providerMeta.js";
+import { fetchProviderModels } from "../test-dist/models.js";
+import { requestModels, pickerModels, hasModel } from "../test-dist/modelsClient.js";
+import { PROVIDER_META, FILTER_LABEL_KEYS } from "../test-dist/providerMeta.js";
 
 function stubFetch(handler) {
   return async (url, init) => handler(url, init);
 }
-function jsonResponse(status, body) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body };
-}
+const jsonResponse = (status, body) => new Response(JSON.stringify(body), { status });
+const ids = (r) => r.models.map((m) => m.id);
+const catalog = (...names) => ({ models: names.map((name) => ({ name, task: { name: "Text Generation" }, properties: [] })) });
 
-// —— workers-ai:核驗表 ——
-test("models:workers-ai 返回 verified-static 核验表", async () => {
-  const r = await fetchProviderModels("workers-ai");
-  assert.equal(r.source, "verified-static");
-  assert.ok(r.models.length >= 1);
-  assert.ok(r.models.some((m) => m.id === "@cf/mistralai/mistral-small-3.1-24b-instruct"));
-  assert.equal(r.models[0].id, "@cf/mistralai/mistral-small-3.1-24b-instruct");
-  assert.ok(r.verifiedAt);
+// —— conv-697:列表跟 provider 走,不改 code ——
+test("models:provider 上架/下架模型,揀單即時反映(workers-ai 與 key provider)", async () => {
+  const see = async (provider, body) => pickerModels((await fetchProviderModels(provider, { key: "k", fetchImpl: stubFetch(async () => jsonResponse(200, body)) })).models, provider, "").map((m) => m.id);
+  assert.deepEqual(await see("workers-ai", catalog("@cf/a/old", "@cf/a/stay")), ["@cf/a/old", "@cf/a/stay"]);
+  assert.deepEqual(await see("workers-ai", catalog("@cf/a/stay", "@cf/a/new")), ["@cf/a/stay", "@cf/a/new"]);
+  assert.deepEqual(await see("anthropic", { data: [{ id: "claude-next" }] }), ["claude-next"]);
 });
 
-// —— OpenAI 兼容:實時代理 ——
-test("models:live 代理解析 {data:[{id}]}", async () => {
-  const fetchImpl = stubFetch(async (url, init) => {
-    assert.match(url, /https:\/\/x\.test\/v1\/models/);
-    assert.ok(!init?.headers?.Authorization, "无 key 时不带 Authorization");
-    return jsonResponse(200, { data: [{ id: "m1" }, { id: "m2" }, {}] });
-  });
-  const r = await fetchProviderModels("pollinations", {
-    baseUrl: "https://x.test/v1/",
-    fetchImpl,
-  });
-  assert.equal(r.source, "live");
-  assert.deepEqual(r.models.map((m) => m.id), ["m1", "m2"]);
+test("models:查詢失敗 → provider 原話去到畫面,冇內建名單頂替,key 不外洩", async () => {
+  const upstream = stubFetch(async () => jsonResponse(429, { error: { message: "Quota for sk-secret is used up" } }));
+  const r = await fetchProviderModels("groq", { key: "sk-secret", fetchImpl: upstream });
+  assert.deepEqual(r, { provider: "groq", models: [], error: "Quota for [key] is used up (HTTP 429)" });
+  const shown = await requestModels("groq", "sk-secret", stubFetch(async (url, init) => {
+    assert.equal(init.headers["X-AI-Key"], "sk-secret");
+    assert.ok(!url.includes("sk-secret"));
+    return jsonResponse(424, r);
+  }));
+  assert.deepEqual(shown, { models: [], error: "Quota for [key] is used up (HTTP 429)", needsKey: false });
+  const net = await requestModels("groq", "", stubFetch(async () => { throw new Error("Failed to fetch"); }));
+  assert.equal(net.error, "Failed to fetch");
+  const page = await requestModels("groq", "", stubFetch(async () => new Response("<html>", { status: 502 })));
+  assert.equal(page.error, "HTTP 502");
 });
 
-test("models:401 回落静态表并标记 needsKey", async () => {
-  const fetchImpl = stubFetch(async () => jsonResponse(401, { error: "nope" }));
-  const r = await fetchProviderModels("glm", { fetchImpl });
-  assert.equal(r.needsKey, true);
-  assert.ok(r.models.length > 0);
-  assert.equal(r.source, "static");
+test("models:每個選單 provider(custom 除外)都有地方查列表", async () => {
+  for (const p of PROVIDER_META.filter((x) => x.name !== "custom")) {
+    let asked = "";
+    const body = p.name === "workers-ai" ? catalog("@cf/a/m") : { data: [{ id: "m" }] };
+    const r = await fetchProviderModels(p.name, { key: "k", fetchImpl: stubFetch(async (u) => { asked = u; return jsonResponse(200, body); }) });
+    assert.match(asked, /^https:/, p.name);
+    assert.equal(r.models.length, 1, `${p.name}: ${r.error}`);
+  }
 });
 
-test("models:key 经 Authorization 头发送,不进返回值", async () => {
-  let seenAuth = "";
-  const fetchImpl = stubFetch(async (url, init) => {
-    seenAuth = init?.headers?.Authorization ?? "";
-    return jsonResponse(200, { data: [{ id: "k1" }] });
-  });
-  const r = await fetchProviderModels("groq", { key: "sk-secret", fetchImpl });
-  assert.equal(seenAuth, "Bearer sk-secret");
-  assert.ok(!JSON.stringify(r).includes("sk-secret"));
+test("models:揀單推薦置頂;正在用而列表冇嘅模型補在最前", () => {
+  const live = [{ id: "a" }, { id: "models/gemini-3.8-flash" }];
+  assert.deepEqual(pickerModels(live, "gemini", "").map((m) => m.id), ["models/gemini-3.8-flash", "a"]);
+  assert.deepEqual(pickerModels(live, "gemini", "mine").map((m) => m.id), ["mine", "models/gemini-3.8-flash", "a"]);
+  assert.deepEqual(pickerModels(live, "gemini", "gemini-3.8-flash").length, 2);
+  assert.equal(hasModel(live, "gemini-3.8-flash"), true);
 });
 
-test("models:网络异常抛错(由路由转 502)", async () => {
-  const fetchImpl = stubFetch(async () => { throw new Error("boom"); });
-  await assert.rejects(fetchProviderModels("glm", { fetchImpl }), /模型列表请求失败/);
+test("models:請求方 baseUrl 照用;anthropic / workers-ai 只去官方端點", async () => {
+  const urls = [];
+  const fetchImpl = stubFetch(async (u) => { urls.push(u); return jsonResponse(200, { data: [{ id: "m" }] }); });
+  for (const p of ["groq", "anthropic", "workers-ai"]) await fetchProviderModels(p, { baseUrl: "https://x.test/v1/", fetchImpl });
+  assert.equal(urls[0], "https://x.test/v1/models");
+  assert.ok(urls.slice(1).every((u) => !u.includes("x.test")), urls.join());
 });
 
-// —— mac-llm 列表:只拉 Ollama 一個端點(MLX 已停用,無合併) ——
-const OLLAMA_IDS = ["gemma3:12b", "deepseek-r1:14b", "gpt-oss:20b", "qwen3:14b", "qwen3:8b", "qwen3:30b", "qwen3:32b"];
-const STATIC7 = [
-  "qwen3:30b", "qwen3:8b", "qwen3:14b", "qwen3:32b", "gpt-oss:20b", "deepseek-r1:14b", "gemma3:12b",
-];
-
-/** Ollama 端點的 stub fetch;任何其它 URL(尤其 MLX)即 throw,守住「不再打 MLX」。 */
-function macFetch({ ollamaIds = OLLAMA_IDS, ollamaStatus = 200, ollamaThrow = false } = {}) {
-  return stubFetch(async (url) => {
-    if (url.includes("ollama.hectorchan.com")) {
-      if (ollamaThrow) throw new Error("ollama down");
-      return jsonResponse(ollamaStatus, { data: ollamaIds.map((id) => ({ id })) });
-    }
-    throw new Error(`unexpected url ${url}`);
-  });
-}
-
-test("models:mac-llm 只拉 Ollama 端点 live 清单(7 个,无 MLX)", async () => {
-  const r = await fetchProviderModels("mac-llm", { fetchImpl: macFetch() });
-  assert.equal(r.provider, "mac-llm");
-  assert.equal(r.source, "live");
-  assert.equal(r.offline, undefined);
-  assert.deepEqual(r.models.map((m) => m.id), OLLAMA_IDS);
-  assert.ok(!JSON.stringify(r).includes("mlx"), "结果不应含任何 MLX 字串");
+test("models:401 标记 needsKey;Mac 被 Access 擋(403)唔係要 key", async () => {
+  const deny = (s) => ({ fetchImpl: stubFetch(async () => jsonResponse(s, { error: "nope" })) });
+  assert.deepEqual(await fetchProviderModels("glm", deny(401)), { provider: "glm", models: [], error: "nope (HTTP 401)", needsKey: true });
+  assert.deepEqual(await fetchProviderModels("mac-llm", deny(403)), { provider: "mac-llm", models: [], error: "nope (HTTP 403)" });
 });
 
-test("models:mac-llm 网络失败回 offline+静态 7 个而唔 throw", async () => {
-  const r = await fetchProviderModels("mac-llm", { fetchImpl: macFetch({ ollamaThrow: true }) });
-  assert.equal(r.source, "static");
-  assert.equal(r.offline, true);
-  assert.deepEqual(r.models.map((m) => m.id), STATIC7);
-});
-
-test("models:mac-llm HTTP 失败回 offline+静态而唔 throw", async () => {
-  const r = await fetchProviderModels("mac-llm", { fetchImpl: macFetch({ ollamaStatus: 502 }) });
-  assert.equal(r.offline, true);
-  assert.equal(r.models.length, 7);
-});
-
-test("models:其它 provider HTTP 失败仍然抛错", async () => {
-  const fetchImpl = stubFetch(async () => jsonResponse(500, { error: "oops" }));
-  await assert.rejects(fetchProviderModels("glm", { fetchImpl }), /HTTP 500/);
-});
-
-test("models:mac-llm 静态表为 Ollama 7 个(次序,两处一致)", () => {
-  assert.deepEqual(staticModelsFor("mac-llm"), STATIC7);
-  assert.deepEqual(STATIC_MODELS["mac-llm"], STATIC7);
-});
-
-test("models:mac-mlx 退役旧名正规化为 mac-llm:live 拉 Ollama 清单", async () => {
-  const r = await fetchProviderModels("mac-mlx", { fetchImpl: macFetch() });
-  assert.equal(r.provider, "mac-llm");
-  assert.equal(r.source, "live");
-  assert.equal(r.offline, undefined);
-  assert.deepEqual(r.models.map((m) => m.id), OLLAMA_IDS);
-});
-
-test("models:mac-mlx 旧名失败同样回 mac-llm 的 offline+静态 7 个", async () => {
-  const fetchImpl = stubFetch(async () => { throw new Error("down"); });
-  const r = await fetchProviderModels("mac-mlx", { fetchImpl });
-  assert.equal(r.provider, "mac-llm");
-  assert.equal(r.source, "static");
-  assert.equal(r.offline, true);
-  assert.deepEqual(r.models.map((m) => m.id), STATIC7);
-});
-
-test("models:mac-mlx 旧名静态回落 = mac-llm 7 个(providerMeta 无独立条目)", () => {
-  assert.deepEqual(staticModelsFor("mac-mlx"), STATIC7);
-  assert.equal(STATIC_MODELS["mac-mlx"], undefined);
+test("models:mac-mlx 退役旧名当 mac-llm;只拉 Ollama 端点;離線回真實原因", async () => {
+  const up = stubFetch(async (u) => { assert.equal(u, "https://ollama.hectorchan.com/v1/models"); return jsonResponse(200, { data: [{ id: "qwen3:8b" }] }); });
+  assert.deepEqual(await fetchProviderModels("mac-mlx", { fetchImpl: up }), { provider: "mac-llm", models: [{ id: "qwen3:8b" }] });
+  const down = await fetchProviderModels("mac-llm", { fetchImpl: stubFetch(async () => { throw new Error("ollama down"); }) });
+  assert.equal(down.error, "ollama down");
 });
 
 test("models:openrouter 标记 free 模型", async () => {
-  const fetchImpl = stubFetch(async () =>
-    jsonResponse(200, {
-      data: [
-        { id: "a:free", pricing: { prompt: "0" } },
-        { id: "b:paid", pricing: { prompt: "0.1" } },
-      ],
-    }),
-  );
-  const r = await fetchProviderModels("openrouter", { fetchImpl });
-  assert.deepEqual(r.models, [{ id: "a:free", free: true }, { id: "b:paid" }]);
-});
-
-test("models:anthropic/custom 走静态表", async () => {
-  const r = await fetchProviderModels("anthropic");
-  assert.equal(r.source, "static");
-  assert.ok(r.models.length > 0);
+  const fetchImpl = stubFetch(async () => jsonResponse(200, { data: [
+    { id: "a:free", pricing: { prompt: "0" } }, { id: "b:paid", pricing: { prompt: "0.1" } },
+  ] }));
+  assert.deepEqual((await fetchProviderModels("openrouter", { fetchImpl })).models, [{ id: "a:free", free: true }, { id: "b:paid" }]);
 });
 
 // —— providerMeta:分組 ——
@@ -159,21 +91,6 @@ test("models:PROVIDER_META 分组与 ai 包一致(workers-ai 首位)", () => {
   assert.equal(groups["openrouter"], "freekey");
   assert.equal(groups["custom"], "paid");
   assert.deepEqual(Object.keys(FILTER_LABEL_KEYS).sort(), ["all", "free", "nokey", "paid", "recommended"]);
-  for (const p of PROVIDER_META) {
-    assert.ok((STATIC_MODELS[p.name] ?? []).length > 0 || p.name === "custom", `${p.name} 应有静态备选`);
-  }
-});
-
-test("models:staticModelsFor 未知 provider 返回空数组", () => {
-  assert.deepEqual(staticModelsFor("nope"), []);
-});
-
-test("models:静态回落的 :free 模型带 free:true", async () => {
-  const fetchImpl = stubFetch(async () => jsonResponse(401, { error: "nope" }));
-  const r = await fetchProviderModels("openrouter", { fetchImpl });
-  assert.equal(r.source, "static");
-  assert.ok(r.models.length > 0);
-  assert.ok(r.models.every((m) => m.free === true), "openrouter 静态表应全为 :free");
 });
 
 // —— 動態下架:KV 登記的模型在 live 列表中被濾走 ——
@@ -192,7 +109,6 @@ test("models:KV 动态登记 + hardcode seed 在 live 列表中取并集过滤",
     }),
   );
   const r = await fetchProviderModels("gemini", { fetchImpl, kv });
-  assert.equal(r.source, "live");
   assert.deepEqual(r.models.map((m) => m.id), ["models/gemini-3.8-flash"]);
 });
 
@@ -207,7 +123,6 @@ test("models:accessHeaders 合并进 /models 请求头", async () => {
     fetchImpl,
     accessHeaders: { "CF-Access-Client-Id": "id-x", "CF-Access-Client-Secret": "sec-x" },
   });
-  assert.equal(r.source, "live");
   assert.equal(gotHeaders["CF-Access-Client-Id"], "id-x");
   assert.equal(gotHeaders["CF-Access-Client-Secret"], "sec-x");
 });

@@ -97,7 +97,7 @@ export interface FreeFlaggedModel {
  * 模型級 filter:頂部的 全部/免 key/免費/付費 同時作用於模型下拉。
  * 免費/付費是模型層級屬性(OpenRouter 一個 provider 內同時有 :free 和付費模型),
  * 只 filter provider tabs 會漏掉(見截圖:filter=免費卻選中了付費 model)。
- * - free: 只留 free===true;若列表沒有任何 free 信息(靜態表無標記)則回落為不過濾,
+ * - free: 只留 free===true;若列表沒有任何 free 信息則回落為不過濾,
  *   避免把下拉清空。
  * - paid: 踢掉 free===true(未知視為候選);無信息時自然全留。
  * - all/nokey: 不過濾模型(免 key 已在 provider 層過濾)。
@@ -115,17 +115,12 @@ export function filterModels<T extends FreeFlaggedModel>(
   return filtered.length > 0 ? filtered : models;
 }
 
-/** 靜態 id 列表轉帶 free 標記的模型項(`:free` 後綴 → free:true)。 */
-export function staticModelEntries(ids: string[]): FreeFlaggedModel[] {
-  return ids.map((id) => (id.endsWith(":free") ? { id, free: true } : { id }));
-}
-
 /**
  * 推薦模型(2026-10-23 用 Hector 的 key 實測驗證過可用):
  * - gemini: gemini-3.8-flash(舊 2.0 已被 Google 下架)
  * - openrouter: 三個 :free 模型(實測 200;注意免費額度是按 key 按天限的,超限會 429)
  * - anthropic: 兩個有效 id(該 key 需先充值,餘額為 0)
- * 推薦只做減法:filter 芯片「推薦」把模型下拉過濾到這個表。
+ * 推薦只作排序與「推薦」filter:實時列表沒有的 id 不會因此出現。
  */
 export const RECOMMENDED_MODELS: Record<string, string[]> = {
   gemini: ["gemini-3.8-flash"],
@@ -172,19 +167,3 @@ export function filterRetired<T extends { id: string }>(models: T[]): T[] {
   const filtered = models.filter((m) => !RETIRED_MODEL_IDS.includes(normModelId(m.id)));
   return filtered.length > 0 ? filtered : models;
 }
-
-/** 靜態模型備選(動態拉取失敗/未緩存時的回落;workers-ai 用核驗表,見 models.ts)。 */
-export const STATIC_MODELS: Record<string, string[]> = {
-  "workers-ai": [
-    "@cf/mistralai/mistral-small-3.1-24b-instruct",
-  ],
-  // Mac 只行 Ollama(MLX 已停用):靜態表就是 Ollama 的 7 個(與服務端一致)。
-  "mac-llm": [
-    "qwen3:30b", "qwen3:8b", "qwen3:14b", "qwen3:32b", "gpt-oss:20b", "deepseek-r1:14b", "gemma3:12b",
-  ],
-  glm: ["glm-4-flash", "glm-4-flashx", "glm-4-air", "glm-4-plus", "glm-4-long"],
-  gemini: ["gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"],
-  groq: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it", "deepseek-r1-distill-llama-70b"],
-  openrouter: ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free"],
-  anthropic: ["claude-sonnet-4-6", "claude-opus-4-8", "claude-haiku-4-5-20251001"],
-};

@@ -368,6 +368,9 @@ button[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
 .ai-picker input[type="text"] { width: 100%; background: var(--card); border: 1px solid var(--sep);
   border-radius: 8px; padding: 8px 10px; color: var(--label); font-size: 13px; }
 .ai-picker-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--label-2); padding: 0 4px 6px; }
+.ai-picker-status.err { display: block; color: var(--warn-text); overflow-wrap: anywhere; }
+.row .ai-picker-status { padding: 2px 0 0; min-height: 18px; font-size: 13px; }
+.ai-picker .opt > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .ai-picker-spinner { width: 12px; height: 12px; flex: none; border-radius: 50%;
   border: 2px solid var(--sep); border-top-color: var(--accent); animation: ai-picker-spin 0.7s linear infinite; }
 @keyframes ai-picker-spin { to { transform: rotate(360deg); } }

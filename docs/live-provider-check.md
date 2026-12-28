@@ -6,6 +6,9 @@ Run after a change to the AI routes, the provider list or the yijing AI card. It
 node scripts/live-provider-check.cjs badkey   # a wrong key shows the real upstream reason in the card
 node scripts/live-provider-check.cjs picker   # a saved Pollinations setting falls back; the picker does not offer it
 node scripts/live-provider-check.cjs mac      # qwen3:30b shows an answer, not its planning (up to 4 min)
+node scripts/live-provider-check.cjs models   # the model pill lists what Workers AI offers now
+node scripts/live-provider-check.cjs modeladd # a model added or removed upstream (faked answer) shows without a code change
+node scripts/live-provider-check.cjs modelerr # a wrong key shows the provider's own words in the picker
 ```
 
 Second argument: base URL. Third: a screenshot path. Exit code 0 is a pass.
@@ -23,3 +26,7 @@ The Mac Access token and the server's env API keys go only to a provider's built
 The answer from a base URL in the request is written by the caller's server. It never reads or writes the shared answer cache (`sharedCacheKv` in `apps/web/lib/aiCache.ts`, used by every cached route) and never adds to the shared list of retired models (`noteDeadModel` in `packages/ai/src/provider.ts`). A new cached route must take its KV from `sharedCacheKv`. Tests: `sharedStateTests` in `apps/web/test/helpers/aiRouteSuite.mjs`, `packages/ai/test/dead-models.test.mjs`.
 
 Old deployment URLs may still run old code on the same KV, so a fix like this also moves the data it no longer trusts to a new key.
+
+## Model lists
+
+No model list is kept in this repo. `/api/models` asks the provider through `listModels` of `@dawn-studio/ai-cache` (Workers AI: Cloudflare's public catalog) and passes on the provider's own error text with the key cut out. The picker shows the last list it fetched only next to that error. Only a provider's default model, in `packages/ai/src/provider.ts`, is a fixed name. Tests: `apps/web/test/models.test.mjs`.

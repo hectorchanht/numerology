@@ -11,8 +11,7 @@ export const dynamic = "force-dynamic";
  * 動態模型列表:
  * - GET /api/models → provider 元信息(分組/是否需 key/申請地址),供設置面板渲染。
  * - GET /api/models?provider=<name> → 該 provider 的模型列表。
- *   OpenAI 兼容 provider 實時代理 {baseURL}/models;workers-ai 返回構建時核驗表
- *   (binding 無 list 接口);anthropic/custom 返回靜態表。
+ *   一律實時向 provider 查;失敗回 { error: provider 原話 },不以內建名單頂替。
  * key 經 `X-AI-Key` 請求頭傳遞(不進 URL,不記日誌),絕不出現在響應中。
  */
 export async function GET(req: Request): Promise<Response> {
@@ -43,22 +42,19 @@ export async function GET(req: Request): Promise<Response> {
     return Response.json({ error: `未知 AI provider="${provider}"` }, { status: 400 });
   }
 
-  try {
-    const key = req.headers.get("X-AI-Key")?.trim() || undefined;
-    const baseUrl = url.searchParams.get("baseUrl")?.trim() || undefined;
-    const result = await fetchProviderModels(provider, {
-      key,
-      baseUrl,
-      kv: getServerAiBindings()?.kv ?? undefined,
-      accessHeaders: isMacProvider(provider) ? getMacLlmAccessHeaders() : undefined,
-    });
-    return Response.json(result, {
-      headers: {
-        "Cache-Control": isMacProvider(provider) ? "no-store" : "public, max-age=300",
-      },
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "模型列表获取失败";
-    return Response.json({ provider, source: "error", models: [], error: message }, { status: UPSTREAM_STATUS });
-  }
+  const key = req.headers.get("X-AI-Key")?.trim() || undefined;
+  const baseUrl = url.searchParams.get("baseUrl")?.trim() || undefined;
+  const result = await fetchProviderModels(provider, {
+    key,
+    baseUrl,
+    kv: getServerAiBindings()?.kv ?? undefined,
+    accessHeaders: isMacProvider(provider) ? getMacLlmAccessHeaders() : undefined,
+  });
+  // 未填 key 而 provider 要 key 係正常狀態,唔當故障。
+  const waiting = !!result.needsKey && !key;
+  if (result.error && !waiting) console.warn(`[models] ${provider}: ${result.error}`);
+  return Response.json(result, {
+    status: result.error && !waiting ? UPSTREAM_STATUS : 200,
+    headers: { "Cache-Control": "no-store" },
+  });
 }

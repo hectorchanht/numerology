@@ -84,9 +84,9 @@ function fakeLocalStorage() {
 test("modelsCache:写入后可读回;clear 只清本前缀的键", () => {
   globalThis.window = { localStorage: fakeLocalStorage() };
   window.localStorage.setItem("other-key", "keep");
-  writeModelsCache("openrouter", [{ id: "m1", free: true }], "live");
-  writeModelsCache("groq", [{ id: "m2" }], "static");
-  assert.deepEqual(readModelsCache("openrouter"), { models: [{ id: "m1", free: true }], source: "live" });
+  writeModelsCache("openrouter", [{ id: "m1", free: true }]);
+  writeModelsCache("groq", [{ id: "m2" }]);
+  assert.deepEqual(readModelsCache("openrouter"), [{ id: "m1", free: true }]);
   clearModelsCache();
   assert.equal(readModelsCache("openrouter"), null);
   assert.equal(readModelsCache("groq"), null);
@@ -96,17 +96,17 @@ test("modelsCache:写入后可读回;clear 只清本前缀的键", () => {
 test("modelsCache:过期(>24h)返回 null;损坏 JSON 返回 null 不抛", () => {
   globalThis.window = { localStorage: fakeLocalStorage() };
   window.localStorage.setItem(
-    "numerology-models-openrouter",
-    JSON.stringify({ at: Date.now() - 25 * 3600_000, models: [{ id: "old" }], source: "live" }),
+    "numerology-models-live-openrouter",
+    JSON.stringify({ at: Date.now() - 25 * 3600_000, models: [{ id: "old" }] }),
   );
   assert.equal(readModelsCache("openrouter"), null);
-  window.localStorage.setItem("numerology-models-groq", "{not json");
+  window.localStorage.setItem("numerology-models-live-groq", "{not json");
   assert.equal(readModelsCache("groq"), null);
 });
 
 test("modelsCache:无 window(SSR)时读写清均静默", () => {
   assert.equal(readModelsCache("openrouter"), null);
-  assert.doesNotThrow(() => writeModelsCache("openrouter", [], "live"));
+  assert.doesNotThrow(() => writeModelsCache("openrouter", []));
   assert.doesNotThrow(() => clearModelsCache());
 });
 

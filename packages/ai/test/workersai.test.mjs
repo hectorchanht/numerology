@@ -144,3 +144,32 @@ assert.equal(captured.input.stream, true);
 delete process.env.AI_TEMPERATURE;
 }
 });
+
+// —— 新模型回 OpenAI 式 choices:只出正文;冇報 neurons 就按 token 高估入賬 ——
+const ask = (model, ai, kv) => chatStream({ kind: "chat", system: SYSTEM, messages: MSGS, maxTokens: 100 }, { provider: "workers-ai", model, aiBinding: { ai, kv } });
+
+test("workers-ai:choices 式串流只出正文,用量照計", async () => {
+  const captured = {}, kv = memKv();
+  const ai = fakeBinding(captured, [
+    { choices: [{ delta: { reasoning_content: "諗緊" } }] },
+    { choices: [{ delta: { content: "甲" } }] },
+    { choices: [{ delta: { content: "乙" } }], usage: { prompt_tokens: 600, completion_tokens: 400, total_tokens: 1000 } },
+  ]);
+  const r = await ask("@cf/openai/gpt-oss-20b", ai, kv).finalMessage();
+  assert.equal(r.text, "甲乙");
+  assert.ok(captured.input.max_tokens > 1000, "思考型模型要多留位");
+  assert.ok(Math.abs(Number(await kv.get(budgetMonthKey())) - 454.5) < 0.1);
+});
+
+test("workers-ai:只有思考冇正文 → 真實錯誤,用量仍入賬", async () => {
+  const kv = memKv();
+  const ai = fakeBinding({}, [{ choices: [{ delta: { reasoning_content: "諗到撞頂" } }], usage: { neurons: 7 } }]);
+  await assert.rejects(ask("@cf/v/thinker", ai, kv).finalMessage(), /@cf\/v\/thinker 沒有輸出正文/);
+  assert.equal(Number(await kv.get(budgetMonthKey())), 7);
+});
+
+test("workers-ai:非流式 choices 亦讀到", async () => {
+  const ai = { run: async () => ({ choices: [{ message: { content: "丙", reasoning_content: "x" } }], usage: { neurons: 1 } }) };
+  const r = await chatComplete({ kind: "chat", system: SYSTEM, messages: MSGS, maxTokens: 100 }, { provider: "workers-ai", model: "@cf/v/m", aiBinding: { ai, kv: memKv() } });
+  assert.equal(r.text, "丙");
+});
