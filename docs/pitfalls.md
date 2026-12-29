@@ -20,7 +20,7 @@ Traps this repo has already hit, each checked against the code on 2026-12-28 (co
 - **Build before `npm test` on a clean checkout.** The `ai`, `engine`, `knowledge` and `pronounce` tests import `dist/`, and only the web package builds first (`pretest`).
 - **`npm test` for the web package needs Node 21 or later**, because its script quotes a glob. Node 20, the Pages version, reports "Could not find". There, let the shell expand it: `cd apps/web && node --test test/*.test.mjs`.
 - **`npm run typecheck` does not work**: there is no root `tsconfig.json` (TS5083). Use `npx tsc --noEmit -p <workspace>/tsconfig.json`.
-- **CI runs no tests.** `.github/workflows/dawn-gate.yml` checks leaks and the shared footer only.
+- **CI runs the tests after the push, not before the deploy.** `.github/workflows/tests.yml` builds, tests and typechecks every push, but Cloudflare Pages deploys `main` without waiting for it. Push a branch first and merge when it is green.
 - **Four files under `apps/web/test-dist/` are tracked** although the folder is ignored. Every web test run rewrites them; do not commit that noise.
 - **The pre-push hook fails in any checkout with `node_modules`**, because `check.py` walks the disk, not the git tree. CI passes because it checks a clean clone.
 
