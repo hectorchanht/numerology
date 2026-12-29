@@ -11,6 +11,7 @@ import ts from "typescript";
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = join(WEB, "test-dist", "route-harness", String(process.pid));
 const STUB = join(OUT, "cf-stub.js");
+const NAV_STUB = join(OUT, "nav-stub.js");
 const emitted = new Set();
 
 // iztro 的 kot()(譯名反查,線性掃全表的純函數)佔一次 prompt 組裝約 80% CPU。
@@ -44,6 +45,10 @@ function emit(src) {
   const js = outputText.replace(/(from\s*|import\s*\(?\s*)"([^"]+)"/g, (whole, head, spec) => {
     let target;
     if (spec === "@cloudflare/next-on-pages") target = STUB;
+    else if (spec === "next/navigation") target = NAV_STUB;
+    else if (spec === "next/link") return `${head}"next/link.js"`; // Next 14 無 exports map,純 Node ESM 要帶副檔名
+    else if (spec.endsWith(".css")) return `${head}"data:text/javascript,"`;
+    else if (spec.endsWith("?raw")) target = emitRaw(join(dirname(src), spec.slice(0, -4)));
     else if (spec.startsWith("@/")) target = emit(sourceOf(join(WEB, spec.slice(2))));
     else if (spec.startsWith(".")) target = emit(sourceOf(join(dirname(src), spec.replace(/\.js$/, ""))));
     else return whole;
@@ -55,6 +60,16 @@ function emit(src) {
   return out;
 }
 
+/** `x.html?raw` → 導出字串的模組(同 next.config.mjs 的 asset/source)。 */
+function emitRaw(src) {
+  const out = join(OUT, `${relative(WEB, src)}.raw.js`);
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, `export default ${JSON.stringify(readFileSync(src, "utf-8"))};\n`);
+  return out;
+}
+
+/** 載入 apps/web 下任何 .ts / .tsx(頁面、組件)。next/navigation 的路徑與 query 讀 globalThis.__testNav。 */
+export const loadFile = (file) => load(file);
 /** 載入 app/api/<name>/route.ts,返回其 exports。 */
 export const loadRoute = (name) => load(join("app/api", name, "route.ts"));
 /** 載入 lib/<name>.ts(引用 Cloudflare binding 嘅 lib,test-dist 直接 import 會失敗)。 */
@@ -65,6 +80,17 @@ async function load(file) {
   writeFileSync(
     STUB,
     `export function getRequestContext() { const c = globalThis.__testCf; if (!c) throw new Error("no request context"); return c; }\n`,
+  );
+  writeFileSync(
+    NAV_STUB,
+    `const nav = () => globalThis.__testNav ?? {};
+export const usePathname = () => nav().path ?? "/";
+export const useSearchParams = () => new URLSearchParams(nav().query ?? "");
+export const useRouter = () => ({ push() {}, replace() {}, back() {}, refresh() {}, prefetch() {} });
+export const useParams = () => ({});
+export const notFound = () => { throw new Error("NEXT_NOT_FOUND"); };
+export const redirect = (to) => { throw new Error("NEXT_REDIRECT " + to); };
+`,
   );
   return import(pathToFileURL(emit(join(WEB, file))).href);
 }

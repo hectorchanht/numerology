@@ -6,7 +6,7 @@ Traps this repo has already hit, each checked against the code on 2026-12-28 (co
 
 - **"This year" is the 干支 year, not `getFullYear()`.** It turns at 立春 (about 4 February). `analyzeFortune` returns it as `referenceYear` (`packages/engine/src/fortune.ts`). Still on the Gregorian year: `packages/ai/src/report.ts:207` and `packages/ai/src/context.ts:436` (河洛 facts sent to the AI), `apps/web/components/CycleCard.tsx`, `CycleCards.tsx`, `FortuneTimeline.tsx`, `apps/web/lib/basis.ts` and `ganzhi.ts`. Between 1 January and 立春 these name a different year from the rest of the reading.
 - **The answer cache does not know what year it is.** `aiCacheKey` (`apps/web/lib/aiCache.ts`) has no `referenceYear`, and entries live 90 days, so a reading written before 立春 is served after it. Monthly facts have the same problem inside the 90 days.
-- **Bump `PROMPT_VERSION` when the facts change, not only the prompt text.** `packages/ai/src/context.ts` feeds the report, fortune and chat routes. Commits `e185e73` and `711967b` added facts there without a bump of `fortune/v8`; `5ca615a` did the same after `report/v14`.
+- **Bump `PROMPT_VERSION` when the facts change, not only the prompt text.** `packages/ai/src/context.ts` feeds the report, fortune and chat routes. Commits `e185e73` and `711967b` added facts there without a bump of `fortune/v8`; `5ca615a` did the same after `report/v14`. `apps/web/test/prompt-version.test.mjs` now hashes what every cached AI route really sends and fails when it changes under the same version: bump the version first, then update its `GOLDEN` entry.
 
 ## Streams, errors and budget
 
@@ -16,7 +16,7 @@ Traps this repo has already hit, each checked against the code on 2026-12-28 (co
 
 ## Tests and builds
 
-- **A green test run can contain known bugs.** The web suite has 15 `todo` tests named `BUG …`, for five defects; Node does not count them as failures. List them with `rg 'todo:' apps/web/test`. The new-year one moves the clock to 2 January, when `referenceYear` has not changed yet; the real boundary is 立春.
+- **A green test run can contain known bugs.** The web suite has 16 `todo` tests named `BUG …`, for six defects; Node does not count them as failures. List them with `rg 'todo:' apps/web/test`. The new-year one moves the clock to 2 January, when `referenceYear` has not changed yet; the real boundary is 立春.
 - **Build before `npm test` on a clean checkout.** The `ai`, `engine`, `knowledge` and `pronounce` tests import `dist/`, and only the web package builds first (`pretest`).
 - **`npm test` for the web package needs Node 21 or later**, because its script quotes a glob. Node 20, the Pages version, reports "Could not find". There, let the shell expand it: `cd apps/web && node --test test/*.test.mjs`.
 - **`npm run typecheck` does not work**: there is no root `tsconfig.json` (TS5083). Use `npx tsc --noEmit -p <workspace>/tsconfig.json`.
@@ -31,7 +31,7 @@ Baseline for the next audit: **48 clones, 703 duplicated lines** (jscpd, at leas
 | Need | Use | Copy that exists today |
 |---|---|---|
 | KV answer cache, primed stream, budget guard, `sha256hex` | `@dawn-studio/ai-cache` (already a dependency) | `apps/web/lib/aiCache.ts`, `stream.ts`, `hash.ts`, `packages/ai/src/budget.ts` |
-| Fortune heading repair | `makeFortuneLineFixer` in `packages/ai/src/prompts.ts` | `apps/web/lib/fortuneRepair.ts` (about 130 lines, kept in step by hand) |
+| Fortune heading repair | `makeFortuneLineFixer` in `packages/ai/src/prompts.ts` | `apps/web/lib/fortuneRepair.ts` (about 130 lines, kept in step by hand; `apps/web/test/repair-parity.test.mjs` fails when they differ) |
 | IndexedDB open and transaction helpers | one shared helper, still to be extracted | `apps/web/lib/history.ts`, `yijingHistory.ts` |
 | Cached AI route skeleton | one shared handler, still to be extracted | `apps/web/app/api/report/route.ts`, `fortune/route.ts`, both yijing interpret routes |
 
