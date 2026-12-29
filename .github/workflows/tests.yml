@@ -1,0 +1,32 @@
+# Build the packages, then run every workspace's tests and typecheck.
+# No secrets and no real AI provider: the tests use fake bindings and local servers.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # the web test script quotes a glob: needs 21+
+          cache: npm
+      # The lockfile may name GitHub dependencies by ssh; both repos are public.
+      - run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+      - run: npm ci
+      - name: Build packages (their tests import dist/)
+        run: npm run build -w @numerology/knowledge -w @numerology/engine -w @numerology/ai -w @dawn-studio/pronounce
+      - run: npm test
+      - name: Typecheck
+        run: |
+          for w in packages/knowledge packages/engine packages/ai packages/pronounce apps/web; do
+            npx tsc --noEmit -p "$w/tsconfig.json"
+          done
