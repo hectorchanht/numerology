@@ -6,6 +6,7 @@ import { STUDY_TABS } from "@/lib/navGroups";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { ACADEMY_LESSONS, ACADEMY_QUOTE_REFS, getLesson, getTrack } from "../lessons";
 import { Quiz } from "../Quiz";
+import { LessonVisual } from "../LessonVisual";
 import { PalmDiagram } from "../PalmDiagram";
 import { BaguaFamilyGrid } from "../BaguaFamilyGrid";
 import { JiugongMnemonic } from "../JiugongMnemonic";
@@ -19,6 +20,7 @@ import { useLocale, useScript } from "@/lib/i18n";
 import { yjT, type YijingLocale } from "@/lib/yijingStrings";
 import { withTermHighlights } from "@/lib/highlightTerms";
 import { withQuoteRefs } from "@/lib/quoteRef";
+import { splitLead } from "@/lib/leadText";
 
 /** 單課頁(客戶端):正文 + 自我檢測。 */
 export function LessonView({ lessonId }: { lessonId: string }) {
@@ -71,6 +73,28 @@ export function LessonView({ lessonId }: { lessonId: string }) {
     },
   );
 
+  const para = (p: string, key: number) => (
+    <p key={key} style={{ lineHeight: 1.9, marginBottom: "0.8rem" }}>
+      {withTermHighlights(withQuoteRefs(p, ACADEMY_QUOTE_REFS), zT)}
+    </p>
+  );
+
+  /** 一節:導語照出,其餘收入「詳解」(原生 details:無 JS 都開得,搜尋引擎與頁內搜尋照讀到)。 */
+  const sectionBody = (body: string[]) => {
+    const { lead, rest } = splitLead(body);
+    return (
+      <>
+        {para(lead, 0)}
+        {rest.length > 0 && (
+          <details className="lesson-more">
+            <summary>{yjT("academy.more", loc)}</summary>
+            {rest.map(para)}
+          </details>
+        )}
+      </>
+    );
+  };
+
   const widgetAt = (si: number) => (
     <>
       {lesson.widget === "palm" && lesson.widgetAfter === si && <PalmDiagram />}
@@ -114,6 +138,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
 
       <div className={notesOpen ? "lesson-cols has-notes" : "lesson-cols"}>
       <div className="lesson-main">
+      <LessonVisual lessonId={lesson.id} />
       <div className="card" key={refresh}>
         {/* widgetAfter: -1 = 圖先行,組件放在第一節之前,先看圖再讀字 */}
         {lesson.widgetAfter === -1 && <div style={{ marginBottom: "1.2rem" }}>{widgetAt(-1)}</div>}
@@ -121,11 +146,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
           <Fragment key={si}>
             <section style={{ marginBottom: si < lesson.sections.length - 1 ? "1.4rem" : 0 }}>
               <h2 className="section-title">{zT(s.heading)}</h2>
-              {s.body.map((p, pi) => (
-                <p key={pi} style={{ lineHeight: 1.9, marginBottom: "0.8rem" }}>
-                  {withTermHighlights(withQuoteRefs(p, ACADEMY_QUOTE_REFS), zT)}
-                </p>
-              ))}
+              {sectionBody(s.body)}
             </section>
             {widgetAt(si)}
           </Fragment>
@@ -170,6 +191,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
       )}
 
       <div
+        className="lesson-nav"
         style={{
           display: "flex",
           justifyContent: "space-between",

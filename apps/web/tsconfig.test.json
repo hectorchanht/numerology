@@ -45,6 +45,7 @@
     "lib/highlightTerms.tsx",
     "lib/DualPronounce.tsx",
     "lib/quoteRef.tsx",
+    "lib/leadText.ts",
     "lib/tldr.ts",
     "lib/thinking.ts",
     "lib/macThinking.ts",

@@ -141,7 +141,12 @@ export function withQuoteRefs(
       re.lastIndex++;
       continue;
     }
-    if (m.index > cursor) parts.push(text.slice(cursor, m.index));
+    // 課文本身已有「」時一併吃掉:QuoteRef 自帶引號,否則畫面出現「「…」」
+    const end = m.index + m[0].length;
+    const tail = /^([。！？]?)」/.exec(text.slice(end, end + 2)); // 句號在引號內 → 移到引號後
+    const quoted = tail && text[m.index - 1] === "「" && m.index > cursor;
+    const start = quoted ? m.index - 1 : m.index;
+    if (start > cursor) parts.push(text.slice(cursor, start));
     const entry = byQuote.get(m[0]);
     if (entry) {
       parts.push(
@@ -150,7 +155,8 @@ export function withQuoteRefs(
     } else {
       parts.push(m[0]);
     }
-    cursor = m.index + m[0].length;
+    if (quoted && tail[1]) parts.push(tail[1]);
+    cursor = quoted ? end + tail[0].length : end;
   }
   if (cursor < text.length) parts.push(text.slice(cursor));
   if (parts.length === 0) return text;

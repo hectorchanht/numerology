@@ -147,3 +147,12 @@ test("引文條目 id 在全文件唯一(無重複定義)", () => {
   const quoteDupes = dupes.filter((d) => ids.includes(d));
   assert.deepEqual(quoteDupes, [], `引文 id 重複: ${quoteDupes.join(",")}`);
 });
+
+test("課文已有「」的引文不重複加引號;句號在引號內則移到引號後", () => {
+  const refs = [{ id: "a", quote: "善為易者不占", fullText: "", sourceLabel: "", url: "" }];
+  const flat = (n) => (Array.isArray(n) ? n.map((x) => (typeof x === "string" ? x : "〈Q〉")).join("") : n);
+  assert.equal(flat(withQuoteRefs("有一句話：「善為易者不占」。後文", refs)), "有一句話：〈Q〉。後文");
+  assert.equal(flat(withQuoteRefs("善為易者不占", refs)), "〈Q〉");
+  assert.equal(flat(withQuoteRefs("「善為易者不占」與「善為易者不占」", refs)), "〈Q〉與〈Q〉");
+  assert.equal(flat(withQuoteRefs("有云：「善為易者不占。」後文", refs)), "有云：〈Q〉。後文");
+});
