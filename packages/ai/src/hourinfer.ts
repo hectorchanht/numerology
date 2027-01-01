@@ -1,9 +1,7 @@
 import type { HourCandidate } from "@numerology/engine";
 import {
-  chatComplete,
   chatStream,
   type SystemBlock,
-  type Usage,
   type ProviderOptions,
   type AiLocale,
 } from "./client.js";
@@ -52,21 +50,4 @@ export function streamHourInference(
     system: buildHourInferSystem(cands, opts.locale ?? "zht"),
     messages: [...history, { role: "user", content: userMsg }],
   }, opts.ai);
-}
-
-/** 非流式版本(測試/批處理用)。 */
-export async function inferHour(
-  cands: HourCandidate[],
-  history: HourInferTurn[],
-  message: string,
-  opts: { maxTokens?: number; locale?: AiLocale } = {},
-): Promise<{ text: string; usage: Usage }> {
-  const userMsg = message.trim() || HOUR_INFER_OPENING;
-  const { text, usage } = await chatComplete({
-    kind: "chat",
-    maxTokens: opts.maxTokens ?? HOUR_INFER_MAX_TOKENS,
-    system: buildHourInferSystem(cands, opts.locale ?? "zht"),
-    messages: [...history, { role: "user", content: userMsg }],
-  });
-  return { text, usage };
 }

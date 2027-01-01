@@ -30,10 +30,6 @@ export const TRIGRAM_INFO: Record<
   坤: { symbol: "☷", pinyin: "kūn", en: "Earth", nature: "地", element: "土" },
 };
 
-export function isTrigramName(x: string): x is TrigramName {
-  return (TRIGRAMS as readonly string[]).includes(x);
-}
-
 /** 單一語境的現代解讀(事業/感情/財運/健康/建議) */
 export interface YijingInterp {
   coreMeaning: string;

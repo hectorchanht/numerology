@@ -1,9 +1,7 @@
 import type { ChartResult, FortuneAnalysis } from "@numerology/engine";
 import {
   buildCachedSystem,
-  chatComplete,
   chatStream,
-  type Usage,
   type ProviderOptions,
   type AiLocale,
 } from "./client.js";
@@ -11,11 +9,6 @@ import {
 export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
-}
-
-export interface ChatAnswer {
-  text: string;
-  usage: Usage;
 }
 
 export interface ChatOptions {
@@ -44,25 +37,9 @@ const CHAT_DIRECTIVE = `【对话作答规矩】
 - 严格区分"命盘能给的领域与吉凶倾向(可肯定)"和"具体事件(不可编造)";涉及年份按"倾向应期、可能±1 年"对待。`;
 
 /**
- * 就命盤進行對話追問("我適合創業嗎""和父母怎麼相處")。
+ * 就命盤進行對話追問("我適合創業嗎""和父母怎麼相處"),流式,供 Web 端逐字渲染。
  * 複用與報告相同的命盤 system 塊(含動態運勢),確保回答與報告基於同一命盤事實。
  */
-export async function answerFollowUp(
-  chart: ChartResult,
-  history: ChatTurn[],
-  question: string,
-  opts: ChatOptions = {},
-): Promise<ChatAnswer> {
-  const { text, usage } = await chatComplete({
-    kind: "chat",
-    maxTokens: opts.maxTokens ?? CHAT_MAX_TOKENS,
-    system: [...buildCachedSystem(chart, opts.fortune, opts.locale ?? "zht"), { text: CHAT_DIRECTIVE }],
-    messages: [...history, { role: "user", content: question }],
-  }, opts.ai);
-  return { text, usage };
-}
-
-/** 對話追問(流式),供 Web 端逐字渲染。 */
 export function streamFollowUp(
   chart: ChartResult,
   history: ChatTurn[],

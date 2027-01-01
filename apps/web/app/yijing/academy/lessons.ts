@@ -210,10 +210,6 @@ export const ACADEMY_QUOTE_REFS: AcademyQuoteRef[] = [
   }
 ];
 
-export function getQuoteRef(id: string): AcademyQuoteRef | undefined {
-  return ACADEMY_QUOTE_REFS.find((q) => q.id === id);
-}
-
 export interface AcademyLesson {
   id: string;
   index: number;
