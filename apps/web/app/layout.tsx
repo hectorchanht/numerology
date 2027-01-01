@@ -82,6 +82,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="zh-Hant" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Dawn Lang：?lang= / dawn-lang 先寫入 numerology-locale，下一段 script 及 lib/i18n.ts 照讀 */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- it has to run before the app reads its language */}
+        <script src="https://dawnstudio.app/lib/dawn-lang/v1/dawn-lang.js" data-langs="zht,zhs,en" data-key="numerology-locale" />
         {/* 首幀前按已存語言設 <html lang>(同 lib/i18n.ts 嘅 LS_KEY / HTML_LANG 一致),簡體 / 英文唔會先用繁體字形 */}
         <script
           dangerouslySetInnerHTML={{
