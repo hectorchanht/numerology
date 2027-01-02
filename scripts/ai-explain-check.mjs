@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 真叫 /api/explain,睇答案有冇照住本站術語表講。用法同判讀見 docs/live-ai-language-check.md。
 import { readFileSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 const simplified = new RegExp(`[${/FROM = "([^"]+)"/.exec(readFileSync(new URL("../apps/web/lib/jaKanji.data.ts", import.meta.url), "utf8"))[1]}]`, "u");
 // [語言, 選中嘅字, 答案一定要有嘅事實]
@@ -70,8 +71,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const base = process.argv[2] ?? "https://numerology.dawnstudio.app";
   const rows = await Promise.all([
     ...CASES.map(([locale, text, fact]) => ask(base, locale, text, (_, a) => (fact.test(a) ? "" : "fact missing"))),
-    ...PHRASES.flatMap(([locale, text, term, fact]) =>
-      Array.from({ length: ROUNDS }, () => ask(base, locale, text, (d) => judgePhrase(d, term, locale, fact)))),
+    ...PHRASES.flatMap(([locale, text, term, fact], i) =>
+      Array.from({ length: ROUNDS }, async (_, round) => {
+        // 逐個錯開:預算計數係同一個 KV 鍵,Cloudflare 每秒只准寫一次
+        await sleep((round * PHRASES.length + i) * 1500);
+        return ask(base, locale, text, (d) => judgePhrase(d, term, locale, fact));
+      })),
   ]);
   for (const r of rows) console.log(r.ok ? "PASS" : "FAIL", r.name, "|", r.note.replace(/\s+/g, " "));
   process.exit(rows.every((r) => r.ok) ? 0 : 1);
