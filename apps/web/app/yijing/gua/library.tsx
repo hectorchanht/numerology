@@ -6,13 +6,11 @@ import {
   getHexagram,
   searchHexagrams,
   yaoName,
-  interpOf,
   TRIGRAM_INFO,
   type Hexagram,
-  type YijingInterp,
 } from "@numerology/knowledge";
 import { useLocale, useScript } from "@/lib/i18n";
-import { baseDict } from "@/lib/localePacks";
+import { interpText } from "@/lib/localePacks";
 import { DualPronounce } from "@/lib/DualPronounce";
 import { yjT, type YijingLocale as YL } from "@/lib/yijingStrings";
 import { Term, withTermHighlights } from "@/lib/highlightTerms";
@@ -52,8 +50,7 @@ function Detail({ hex, loc, onBack }: { hex: Hexagram; loc: YL; onBack: () => vo
     : "coreMeaning";
   const setTab = (t: (typeof TABS)[number]) =>
     setParams({ tab: t === "coreMeaning" ? null : t }, "replace");
-  const interp: YijingInterp = interpOf(hex, baseDict(loc));
-  // 卦爻辭 / 大象係繁體正本 → zT(只喺 zhs 轉);interp 已按 locale 出
+  // 卦爻辭 / 大象係繁體正本 → zT(只喺 zhs 轉);interpText 已按 locale 出
   const { zT } = useScript();
   return (
     <div className="card">
@@ -169,7 +166,7 @@ function Detail({ hex, loc, onBack }: { hex: Hexagram; loc: YL; onBack: () => vo
           </button>
         ))}
       </div>
-      <p style={{ fontSize: "0.94rem", lineHeight: 1.8 }}>{withTermHighlights(interp[tab])}</p>
+      <p style={{ fontSize: "0.94rem", lineHeight: 1.8 }}>{withTermHighlights(interpText(hex, tab, loc))}</p>
     </div>
   );
 }

@@ -17,7 +17,7 @@ const enName = (g: GlossaryTerm): string => /^([A-Z][^—(;:]{2,40}?)(?: \([^)]*
 const KO_TAIL = /(?:으로|에서|은|는|이|가|을|를|의|과|와|도|로|에)$/u;
 
 /** 揀中嘅字 → 術語表條目:成段就係嗰個詞排先,否則搵入面包含嘅詞(長詞優先,最多三條)。 */
-export async function findEntries(text: string, locale: AiLocale): Promise<GlossaryTerm[]> {
+export async function findEntries(text: string, locale: AiLocale): Promise<{ entries: GlossaryTerm[]; exact: boolean }> {
   await Promise.all([warmScript("zh-Hant"), loadPack(locale)]);
   const pack = getPack(locale);
   const hant = lockScriptSync(text, "zh-Hant").trim();
@@ -28,7 +28,7 @@ export async function findEntries(text: string, locale: AiLocale): Promise<Gloss
     const l = local(g);
     return g.term === hant || g.term === text || (l.length > 1 && l === whole) || (enName(g) !== "" && enName(g) === whole);
   });
-  if (exact.length) return exact.slice(0, MAX_ENTRIES);
+  if (exact.length) return { entries: exact.slice(0, MAX_ENTRIES), exact: true };
 
   const hits: GlossaryTerm[] = [];
   let rest = hant;
@@ -44,7 +44,18 @@ export async function findEntries(text: string, locale: AiLocale): Promise<Gloss
     rest = rest.split(g.term).join(" ");
     hits.push(g);
   }
-  return hits;
+  return { entries: hits, exact: false };
+}
+
+const entryText = (g: GlossaryTerm, locale: AiLocale): string => getPack(locale)?.glossary[g.term] ?? g[baseDict(locale)];
+
+/**
+ * 揀中嘅成段就係一個術語 → 直接用釋義作答,唔使問模型;否則 null。
+ * 實測(2027-01-02)免費模型就算攞住釋義都會改錯:傷官「日主所生」寫成「生日主」。
+ */
+export async function glossaryAnswer(text: string, locale: AiLocale): Promise<string | null> {
+  const { entries, exact } = await findEntries(text, locale);
+  return exact ? entries.map((g) => entryText(g, locale)).join("\n\n") : null;
 }
 
 const LEAD: Record<AiLocale, string> = {
@@ -57,13 +68,11 @@ const LEAD: Record<AiLocale, string> = {
 
 /** 交俾模型嘅事實段;術語表冇 → 空字串,照舊由模型自己答。 */
 export async function glossaryFacts(text: string, locale: AiLocale): Promise<string> {
-  const entries = await findEntries(text, locale);
+  const { entries } = await findEntries(text, locale);
   if (!entries.length) return "";
-  const pack = getPack(locale);
   const lines = entries.map((g) => {
-    const l = pack?.terms[g.term] ?? g.term;
-    const name = l === g.term ? g.term : `${l}(${g.term})`;
-    return `- ${name}: ${pack?.glossary[g.term] ?? g[baseDict(locale)]}`;
+    const l = getPack(locale)?.terms[g.term] ?? g.term;
+    return `- ${l === g.term ? l : `${l}(${g.term})`}: ${entryText(g, locale)}`;
   });
   return `${LEAD[locale]}\n${lines.join("\n")}`;
 }

@@ -4,8 +4,8 @@ import { errorResponse } from "@/lib/http";
 import { sha256hex } from "@/lib/hash";
 import { AI_CACHE_TTL_SECONDS, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
-import { explainAi, explainAnswer, explainCacheSeed, explainMaxTokens } from "@/lib/explain";
-import { glossaryFacts } from "@/lib/explainGlossary";
+import { explainAi, explainAnswer, explainCacheSeed, explainMaxTokens, usesSiteModel } from "@/lib/explain";
+import { glossaryAnswer, glossaryFacts } from "@/lib/explainGlossary";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
@@ -27,6 +27,7 @@ const SYS: Record<string, string> = {
  * 用戶可選 provider(請求體 `ai`,見 aiRequestParts());冇帶就默認 Workers AI,
  * 與報告路由共用同一個 $2/月 KV 預算守衛
  * (超支 → 乾淨 JSON 429,不燒錢);命中 KV 緩存則零消耗。
+ * 選中嘅成段係術語 → 免費模型唔使出場,直接用術語表釋義(source: "glossary")。
  * 選取文字限 2–40 字,防止濫用。
  */
 export async function POST(req: Request): Promise<Response> {
@@ -37,6 +38,9 @@ export async function POST(req: Request): Promise<Response> {
     const locale = toAiLocale(body.locale);
     if (!text || text.length < 2) throw new Error("請選取至少兩個字");
     if (text.length > MAX_TEXT_LEN) throw new Error("選取文字過長,請縮短至 40 字內");
+
+    const entry = usesSiteModel(body) ? await glossaryAnswer(text, locale) : null;
+    if (entry) return Response.json({ answer: entry, source: "glossary" });
 
     // 字形鎖:寫緩存前轉;命中亦再鎖一次(冪等,修正舊緩存)。純 CPU,零 AI 調用。
     const lock = (await scriptLocker(locale)) ?? ((s: string) => s);

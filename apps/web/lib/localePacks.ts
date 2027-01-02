@@ -1,4 +1,5 @@
 import type { AiLocale } from "@numerology/ai";
+import type { Hexagram, ScienceNote, YijingInterp } from "@numerology/knowledge";
 
 /**
  * 日文、韓文語言包(按需載入)。繁、簡、英三本字典仍在主 bundle;ja / ko 揀咗先下載。
@@ -21,6 +22,10 @@ export interface LocalePack {
   places: Record<string, string>;
   /** 頁面外殼嘅整句(footer、<title>、首頁宣言) */
   page: Record<string, string>;
+  /** 科學筆記 id → 論點 */
+  science: Record<string, string>;
+  /** 六十四卦現代解讀(繁體原文)→ 譯文;吉卦事業一條以 {core} 代入該卦核心 */
+  interp: Record<string, string>;
 }
 
 const loaders: Record<PackLocale, () => Promise<{ default: LocalePack }>> = {
@@ -143,4 +148,22 @@ export function localTerm(hant: string, locale: string): string {
 export function phrase(tpl: string, locale: string, zT: (s: string) => string, vars: Record<string, string | number>): string {
   const text = getPack(locale)?.page[tpl] ?? zT(tpl);
   return fill(text, vars);
+}
+
+/** 一卦嘅現代解讀。ja / ko 查語言包,欠一條就嗰條用英文;其他語言照原文。 */
+export function interpText(hex: Hexagram, field: keyof YijingInterp, locale: AiLocale): string {
+  const pack = getPack(locale);
+  if (!pack) return hex[baseDict(locale)][field];
+  const src = hex.zht[field];
+  const direct = pack.interp[src];
+  if (direct) return direct;
+  const tpl = field === "career" && src.startsWith(CAREER_GOOD[0]) && src.endsWith(CAREER_GOOD[1]) ? pack.interp[CAREER_GOOD.join("{core}")] : undefined;
+  const core = pack.interp[hex.zht.coreMeaning];
+  return tpl && core ? fill(tpl, { core }) : hex.en[field];
+}
+const CAREER_GOOD = ["事業運勢向好。", "此時宜把握時機，主動進取——推進項目、爭取晉升或開拓新局皆有利，但須持正以行，不可恃強冒進。"] as const;
+
+/** 科學筆記嘅論點。 */
+export function claimText(note: ScienceNote, locale: AiLocale): string {
+  return getPack(locale)?.science[note.id] ?? note.claim[baseDict(locale)];
 }

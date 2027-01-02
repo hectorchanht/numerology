@@ -110,6 +110,8 @@ export function SelectionToolbar() {
   const [sel, setSel] = useState<{ text: string } | null>(null);
   const [view, setView] = useState<View>(null);
   const [answer, setAnswer] = useState("");
+  /** 答案出自本站術語表(唔係模型寫):標明來源,唔顯示模型同「重新生成」。 */
+  const [fromGlossary, setFromGlossary] = useState(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
@@ -208,6 +210,7 @@ export function SelectionToolbar() {
     let dead = false;
     setLoading(true);
     setAnswer("");
+    setFromGlossary(false);
     setErr("");
     fetch("/api/explain", {
       method: "POST",
@@ -217,14 +220,16 @@ export function SelectionToolbar() {
       .then(async (r) => {
         const d = (await r.json().catch(() => ({}))) as {
           answer?: string;
+          source?: string;
           error?: string;
         };
         if (!r.ok) throw new Error(d.error || t("select.explainFail"));
-        return d.answer ?? "";
+        return d;
       })
-      .then((a) => {
+      .then((d) => {
         if (!dead) {
-          setAnswer(a);
+          setAnswer(d.answer ?? "");
+          setFromGlossary(d.source === "glossary");
           setLoading(false);
         }
       })
@@ -405,7 +410,14 @@ export function SelectionToolbar() {
             borderTop: "1px solid var(--sep)",
           }}
         >
-          <AiModelNote style={{ flexBasis: "100%" }} />
+          {fromGlossary ? (
+            <span style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--label-2)" }}>
+              <Icon name="book" small />
+              {t("select.fromGlossary")}
+            </span>
+          ) : (
+            <AiModelNote style={{ flexBasis: "100%" }} />
+          )}
           {canJump && !err ? (
             <button
               type="button"
@@ -431,7 +443,7 @@ export function SelectionToolbar() {
           >
             <Icon name={copied ? "check" : "copy"} small />
           </button>}
-          <button
+          {fromGlossary ? null : <button
             type="button"
             onClick={() => setRegen((n) => n + 1)}
             aria-label={t("report.regenShort")}
@@ -439,7 +451,7 @@ export function SelectionToolbar() {
             style={{ ...BTN_STYLE, color: "var(--label-2)" }}
           >
             <Icon name="refresh" small />
-          </button>
+          </button>}
         </div>
       ) : null}
     </div>

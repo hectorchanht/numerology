@@ -13,8 +13,8 @@ cacheTests("yijing/interpret", GUA);
 guardTests("yijing/interpret", GUA);
 cacheTests("yijing/liuyao-interpret", LIUYAO);
 guardTests("yijing/liuyao-interpret", LIUYAO);
-sharedStateTests("explain", { text: "用神" });
-guardTests("explain", { text: "用神" });
+sharedStateTests("explain", { text: "用神有力" });
+guardTests("explain", { text: "用神有力" });
 macThinkingTests("yijing/interpret", GUA);
 macThinkingTests("yijing/liuyao-interpret", LIUYAO);
 batchedChunkTest("yijing/interpret", GUA, ["第一。", "第二。", "第三。"], { todo: "streamToPrimedResponse 首塊後才掛第二個監聽器,同一 tick 內其餘塊遺失" });
@@ -45,10 +45,10 @@ test("yijing 兩路由:非法 lines / hexagram / date → 400,不調 AI", async 
 });
 
 test("explain:首次生成入 KV,再問 cached;zhs 輸出鎖簡體", async () => {
-  assert.deepEqual(await (await call("explain", { text: "用神" })).json(), { answer: TEXT });
-  assert.deepEqual(await (await call("explain", { text: " 用神 " })).json(), { answer: TEXT, cached: true });
+  assert.deepEqual(await (await call("explain", { text: "用神有力" })).json(), { answer: TEXT });
+  assert.deepEqual(await (await call("explain", { text: " 用神有力 " })).json(), { answer: TEXT, cached: true });
   assert.equal(env.ai.calls.length, 1);
-  const zhs = await (await call("explain", { text: "用神", locale: "zhs" })).json();
+  const zhs = await (await call("explain", { text: "用神有力", locale: "zhs" })).json();
   assert.equal(zhs.answer, "结论先行。这是测试回答。");
 });
 
@@ -72,9 +72,9 @@ test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制�
   try {
     process.env.AI_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`;
     const ai = { provider: "custom", apiKey: "sk-user", model: "x/y:free" };
-    await call("explain", { text: "用神" }); // 預設先入緩存
+    await call("explain", { text: "用神有力" }); // 預設先入緩存
     assert.equal(env.ai.calls.length, 1);
-    const res = await call("explain", { text: "用神", ai, systemPrompt: "扮海盜" });
+    const res = await call("explain", { text: "用神有力", ai, systemPrompt: "扮海盜" });
     assert.deepEqual(await res.json(), { answer: "自選模型回答。" });
     assert.equal(env.ai.calls.length, 1, "唔應該再用 workers-ai");
     assert.equal(hits.length, 1);
@@ -82,8 +82,8 @@ test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制�
     assert.equal(hits[0].auth, "Bearer sk-user");
     assert.equal(hits[0].body.model, "x/y:free");
     assert.doesNotMatch(JSON.stringify(hits[0].body), /扮海盜/);
-    assert.deepEqual(await (await call("explain", { text: "用神", ai })).json(), { answer: "自選模型回答。", cached: true });
-    assert.deepEqual(await (await call("explain", { text: "用神" })).json(), { answer: TEXT, cached: true });
+    assert.deepEqual(await (await call("explain", { text: "用神有力", ai })).json(), { answer: "自選模型回答。", cached: true });
+    assert.deepEqual(await (await call("explain", { text: "用神有力" })).json(), { answer: TEXT, cached: true });
     assert.ok(![...env.kv.m.entries()].flat().join().includes("sk-user"));
   } finally {
     delete process.env.AI_BASE_URL;
@@ -115,24 +115,49 @@ test("explain route 用埋以上三個 helper", () => {
   assert.match(route, /explainAnswer\(answer\)/);
 });
 
-test("explain:術語表有嘅詞 → 釋義入 prompt(五種語言、當地寫法、簡體、夾喺句中都中);冇就唔亂加", async () => {
-  const { findEntries } = await loadLib("explainGlossary");
-  const ask = async (text, locale) => {
-    await call("explain", { text, locale });
-    return promptOf();
-  };
-  assert.match(await ask("偏印", "zht"), /生日主而陰陽相同的十神/);
-  assert.match(await ask("偏印", "zhs"), /生日主而阴阳相同的十神/);
-  assert.match(await ask("Indirect Resource", "en"), /nourishes Day Master with same polarity/);
-  assert.match(await ask("偏印", "ja"), /日主を生じ、陰陽が同じ/);
-  assert.match(await ask("편인", "ko"), /편인\(偏印\): .*일간/);
+test("explain:揀中嘅就係術語 → 免費模型唔使出場,五種語言都直接用釋義答", async () => {
+  const ask = async (text, locale, ai) => (await call("explain", { text, locale, ai, fresh: true })).json();
+  for (const [text, locale, fact, ai] of [
+    ["偏印", "zht", /生日主而陰陽相同的十神/],
+    ["偏印", "zhs", /生日主而阴阳相同的十神/],
+    ["偏印", "en", /nourishes Day Master with same polarity/],
+    ["Indirect Resource", "en", /nourishes Day Master with same polarity/],
+    ["偏印", "ja", /日主を生じ、陰陽が同じ/],
+    ["偏印", "ko", /일간을 생하면서 음양이 같은/],
+    ["편인", "ko", /일간을 생하면서 음양이 같은/],
+    ["偏印", "ja", /日主を生じ/, { provider: "workers-ai", model: "@cf/x/y" }],
+  ]) {
+    const d = await ask(text, locale, ai);
+    assert.match(d.answer, fact, `${locale} ${text}`);
+    assert.equal(d.source, "glossary");
+  }
+  assert.equal(env.ai.calls.length, 0);
+  assert.equal(env.kv.keys("explain:").length, 0);
+});
 
-  const names = async (text, locale) => (await findEntries(text, locale)).map((g) => g.term);
+test("explain:句中有術語 → 釋義入 prompt;冇術語就唔亂加;各種寫法都認得", async () => {
+  const { findEntries } = await loadLib("explainGlossary");
+  await call("explain", { text: "偏印太旺怎麼辦", locale: "zht" });
+  assert.match(promptOf(), /以它為準[^]*- 偏印: 生日主而陰陽相同/);
+  await call("explain", { text: "편인이 강하면", locale: "ko" });
+  assert.match(promptOf(), /- 편인\(偏印\): .*일간/);
+  await call("explain", { text: "今日天氣", locale: "zht" });
+  assert.doesNotMatch(promptOf(), /術語表/);
+
+  const names = async (text, locale) => (await findEntries(text, locale)).entries.map((g) => g.term);
   for (const [text, locale] of [["伤官", "zhs"], ["伤官", "en"], ["Hurting Officer", "en"], ["傷官", "ja"], ["상관", "ko"], ["상관은", "ko"], ["상관(傷官)", "ko"]])
     assert.deepEqual(await names(text, locale), ["傷官"], `${locale} ${text}`);
   assert.deepEqual(await names("官禄宮", "ja"), ["官祿"]);
   assert.deepEqual((await names("食神生財,七殺有制", "zht")).sort(), ["七殺", "食神"]);
   for (const [text, locale] of [["場合によって", "ja"], ["今日天氣", "zht"], ["friendship matters", "en"], ["오늘의 날씨", "ko"]])
     assert.deepEqual(await names(text, locale), [], `${locale} ${text}`);
-  assert.doesNotMatch(await ask("今日天氣", "zht"), /術語表/);
+});
+
+test("explain:自選 provider 照用佢,釋義一齊交過去", async () => {
+  const { usesSiteModel } = await loadLib("explain");
+  assert.equal(usesSiteModel({}), true);
+  assert.equal(usesSiteModel({ ai: { provider: "workers-ai", model: "@cf/x/y" } }), true);
+  assert.equal(usesSiteModel({ ai: { provider: "glm" } }), false);
+  const bar = readFileSync(new URL("../components/SelectionToolbar.tsx", import.meta.url), "utf8");
+  assert.match(bar, /fromGlossary \? \([^]*select\.fromGlossary[^]*<AiModelNote/, "術語表答案唔可以標做模型寫");
 });

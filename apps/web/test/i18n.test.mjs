@@ -6,7 +6,7 @@ import { YIJING_STRINGS, yjT } from "../test-dist/yijingStrings.js";
 import { PROVINCES, COUNTRIES, locName } from "../test-dist/locations.js";
 import { allGlossary, findTermMatches, termText } from "../test-dist/highlightTerms.js";
 import { lockScript, warmScriptFor } from "../test-dist/script.js";
-import { getPack, loadPack } from "../test-dist/localePacks.js";
+import { claimText, getPack, interpText, loadPack } from "../test-dist/localePacks.js";
 
 // —— 默認語言為繁體 ——
 test("i18n:默认语言为 zht,五种语言齐备", () => {
@@ -150,4 +150,31 @@ test("術語:日文普通詞入面嘅單字唔當術語(場合、障害),獨立�
   assert.deepEqual(hits("その場合は障害に注意します。"), []);
   assert.deepEqual(hits("これは「合」です。"), ["合"]);
   assert.ok(hits("三合與六合").length > 0);
+});
+
+test("i18n:科學論點同六十四卦解讀,ja / ko 條條都有譯文,唔會跌返英文或中文", async () => {
+  const { SCIENCE_NOTES, allHexagrams } = await import("@numerology/knowledge");
+  await Promise.all([loadPack("ja"), loadPack("ko")]);
+  const FIELDS = ["coreMeaning", "career", "love", "wealth", "health", "advice"];
+  const OWN_RE = { ja: /[\u3040-\u30ff]/, ko: /[\uac00-\ud7a3]/ };
+  const OTHER = { ja: /[\uac00-\ud7a3]|\{|[A-Za-z]{2}/, ko: /[\u3040-\u30ff\u4e00-\u9fff]|\{|[A-Za-z]{2}/ };
+  for (const l of ["ja", "ko"]) {
+    const bad = [];
+    for (const h of allHexagrams())
+      for (const f of FIELDS) {
+        const v = interpText(h, f, l);
+        if (!OWN_RE[l].test(v) || OTHER[l].test(v)) bad.push(`${h.number} ${f}: ${v}`);
+      }
+    for (const n of SCIENCE_NOTES) {
+      const v = claimText(n, l);
+      if (!OWN_RE[l].test(v) || OTHER[l].test(v)) bad.push(`${n.id}: ${v}`);
+    }
+    assert.deepEqual(bad, [], l);
+    assert.equal(Object.keys(getPack(l).science).length, SCIENCE_NOTES.length, `${l} 有多餘論點`);
+    assert.equal(new Set(allHexagrams().map((h) => interpText(h, "coreMeaning", l))).size, 64, `${l} 核心有重複`);
+  }
+  const [qian] = allHexagrams();
+  assert.ok(interpText(qian, "career", "ja").includes(interpText(qian, "coreMeaning", "ja")));
+  assert.equal(interpText(qian, "career", "en"), qian.en.career);
+  assert.equal(interpText(qian, "career", "zhs"), qian.zhs.career);
 });

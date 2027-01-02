@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { SCIENCE_NOTES, type ScienceNote } from "@numerology/engine";
 import { useLocale } from "@/lib/i18n";
-import { baseDict } from "@/lib/localePacks";
+import { claimText } from "@/lib/localePacks";
 import { atLeastOneProb, binomialDist, simulate } from "@/lib/baseRate";
 import { CitePop } from "@/components/CrossSystemCard";
 import { GroupTabs } from "@/components/GroupTabs";
@@ -123,7 +123,7 @@ export default function ScienceTool() {
         <ul className="xs-matrix">
           {SCIENCE_NOTES.map((n) => (
             <li key={n.id} className="xs-row">
-              <p className="sci-claim">{n.claim[baseDict(locale)]}</p>
+              <p className="sci-claim">{claimText(n, locale)}</p>
               <NoteMeta note={n} />
             </li>
           ))}
@@ -142,7 +142,7 @@ export default function ScienceTool() {
         {look ? (
           <blockquote className="sci-quote">
             <p className="sci-quote-label">{t("science.quoteLabel")}</p>
-            <p className="sci-claim">{look.claim[baseDict(locale)]}</p>
+            <p className="sci-claim">{claimText(look, locale)}</p>
             <NoteMeta note={look} />
           </blockquote>
         ) : null}

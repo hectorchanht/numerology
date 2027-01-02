@@ -13,6 +13,12 @@ export function explainAi(body: unknown): ProviderOptions | undefined {
   return withMacThinking(resolveServerAi({ ai: (body as { ai?: unknown } | null)?.ai }));
 }
 
+/** 冇自選 provider / 模型 = 本站免費模型:事實唔可靠,術語由術語表直接答。 */
+export function usesSiteModel(body: unknown): boolean {
+  const ai = parseAi({ ai: (body as { ai?: unknown } | null)?.ai });
+  return (ai?.provider ?? "workers-ai").toLowerCase() === "workers-ai" && !ai?.baseURL;
+}
+
 /** 輸出上限:捕捉思考時同一 budget 要裝思考 + 答案(qwen3:30b 思考可過千 token)。 */
 export function explainMaxTokens(ai: ProviderOptions | undefined): number {
   return ai?.captureThinking ? 3000 : 400;

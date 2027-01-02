@@ -12,3 +12,13 @@ node scripts/ai-language-check.mjs https://<branch>.numerology-7v4.pages.dev 198
 - Answers are cached. Use a birth time nobody has asked for to test a new prompt; each new one spends a little of the Workers AI budget.
 - Check a branch preview before shipping to `main`.
 - A new language needs its script in `OWN` in the script.
+
+# Live check: the term explainer agrees with the glossary
+
+```sh
+node scripts/ai-explain-check.mjs [base URL]
+```
+
+- A selected glossary term is answered from the glossary itself, in all five languages, with no model. Given the entry, the free model still changed it on 2027-01-02 (傷官, which the Day Master produces, came back as "produces the Day Master").
+- A longer selection that contains a term goes to the model with the entry attached. The script checks only that the main point came through, so read those answers.
+- It fails on Simplified-only characters in a Japanese answer. About 30 s.

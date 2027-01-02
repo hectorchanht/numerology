@@ -14,7 +14,7 @@ const GOLDEN = {
   "report": ["report/v14", "ce824e35235b2fe8"],
   "fortune": ["fortune/v8", "7cb4ec4738d6b4f1"],
   "chat": ["chat/v4", "ab1fbe7e5cab383f"],
-  "explain": ["explain/v2", "d6a32b81f6f90d35"],
+  "explain": ["explain/v2", "2bbc5040238c3e71"],
   "yijing/interpret": ["yijing-interpret/v3", "dfc34d5f584d854b"],
   "yijing/liuyao-interpret": ["liuyao-interpret/v3", "7c87554173b86d78"],
 };
@@ -23,7 +23,7 @@ const CASES = {
   report: each("section", [undefined, "personality", "career", "wealth", "relationship", "health", "luck", "crosssystem", "advice"], { input: INPUT }),
   fortune: each("section", [undefined, "overview", "dayun", "review", "future", "rhythm", "action"], { input: INPUT }),
   chat: [{ input: INPUT, question: "事業如何" }],
-  explain: [{ text: "用神" }],
+  explain: [{ text: "用神有力" }],
   "yijing/interpret": [{ hexagram: 1, lines: LINES, question: "應否轉工" }],
   "yijing/liuyao-interpret": [{ lines: LINES, date: "2026-12-21", question: "應否轉工" }],
 };
