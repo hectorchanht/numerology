@@ -45,7 +45,7 @@ const ko: LocalePack = {
     "loc.longitudeAria": "경도(동경 +, 서경 −)",
     "settings.toggle": "⚙ AI 설정 · 현재: ",
     "settings.modelLabel": "풀이 / 리포트에 쓸 모델",
-    "settings.apiKey": "API Key",
+    "settings.apiKey": "API 키",
     "settings.apply": "발급받기",
     "settings.apiKeyPh": "API Key를 붙여 넣으세요",
     "settings.baseUrl": "Base URL(OpenAI 호환 엔드포인트)",

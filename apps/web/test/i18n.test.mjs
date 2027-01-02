@@ -72,6 +72,9 @@ test("i18n:zht 文案不含粵語口語字", () => {
 // —— 日、韓語言包 ——
 const OWN = { ja: /[\u3040-\u30ff\u4e00-\u9fff]/, ko: /[\uac00-\ud7a3]/ };
 const WRONG = { ja: /[\uac00-\ud7a3]/, ko: /[\u3040-\u30ff]/ };
+// 淨係呢啲可以成條英文:供應商 / 模型名,同瑪雅曆、Dasha 嘅專名
+const NAMES = /^(settings\.(tab|m)\.|cycle\.(tzolkin|haab)$|cal\.rowDasha$)/;
+const english = (k, v) => !NAMES.test(k) && /[A-Za-z]{3,}/.test(v.replace(/\{\w+\}/g, ""));
 const tokens = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join(" ");
 
 test("i18n:語言包未載入時用繁體,唔會空白", () => {
@@ -90,12 +93,12 @@ for (const l of ["ja", "ko"]) {
       assert.ok(p.places[c], `${l} 欠地名:${c}`);
   });
 
-  test(`i18n:${l} 無英文句子、無另一種語言、佔位符齊全`, async () => {
+  test(`i18n:${l} 無漏譯英文、無另一種語言、佔位符齊全`, async () => {
     await loadPack(l);
     const p = getPack(l);
     const src = { ...STRINGS.zht, ...Object.fromEntries(Object.entries(YIJING_STRINGS).map(([k, v]) => [k, v.zht])) };
     const bad = Object.entries({ ...p.ui, ...p.yijing }).filter(
-      ([k, v]) => !v.trim() || (!OWN[l].test(v) && /\b[a-z]{2,} [a-z]{2,}\b/.test(v)) || WRONG[l].test(v) || (tokens(v) !== tokens(src[k]) && tokens(v) !== tokens(STRINGS.en[k] ?? YIJING_STRINGS[k]?.en ?? "")),
+      ([k, v]) => !v.trim() || (!OWN[l].test(v) && english(k, v)) || WRONG[l].test(v) || (tokens(v) !== tokens(src[k]) && tokens(v) !== tokens(STRINGS.en[k] ?? YIJING_STRINGS[k]?.en ?? "")),
     );
     assert.deepEqual(bad, []);
   });
