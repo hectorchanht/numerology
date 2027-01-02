@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { loadLib } from "./helpers/loadRoute.mjs";
-import { LINES, TEXT, env, call, promptOf, setup, sharedStateTests, cacheTests, guardTests, macThinkingTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
+import { LINES, TEXT, env, call, use, promptOf, setup, sharedStateTests, cacheTests, guardTests, macThinkingTests, batchedChunkTest } from "./helpers/aiRouteSuite.mjs";
 
 const GUA = { hexagram: 1, lines: LINES };
 const LIUYAO = { lines: LINES, date: "2026-12-21" };
@@ -44,12 +44,15 @@ test("yijing 兩路由:非法 lines / hexagram / date → 400,不調 AI", async 
   assert.equal(env.ai.calls.length, 0);
 });
 
-test("explain:首次生成入 KV,再問 cached;zhs 輸出鎖簡體", async () => {
-  assert.deepEqual(await (await call("explain", { text: "用神有力" })).json(), { answer: TEXT });
-  assert.deepEqual(await (await call("explain", { text: " 用神有力 " })).json(), { answer: TEXT, cached: true });
+test("explain:首次生成入 KV,再問 cached;zhs 輸出鎖簡體;釋義另外返", async () => {
+  const first = await (await call("explain", { text: "用神有力" })).json();
+  assert.equal(first.answer, TEXT);
+  assert.deepEqual(first.facts.map((f) => f.term), ["用神"]);
+  assert.deepEqual(await (await call("explain", { text: " 用神有力 " })).json(), { ...first, cached: true });
   assert.equal(env.ai.calls.length, 1);
   const zhs = await (await call("explain", { text: "用神有力", locale: "zhs" })).json();
   assert.equal(zhs.answer, "结论先行。这是测试回答。");
+  assert.deepEqual(await (await call("explain", { text: "今日天氣" })).json(), { answer: TEXT });
 });
 
 test("BUG explain:用戶輸入過短/過長應為 400,現回 424", { todo: "http.ts VALIDATION_RE 不認這兩句訊息" }, async () => {
@@ -83,7 +86,8 @@ test("explain:用戶揀 provider/模型/key → 真係打去嗰間,唔會強制�
     assert.equal(hits[0].body.model, "x/y:free");
     assert.doesNotMatch(JSON.stringify(hits[0].body), /扮海盜/);
     assert.deepEqual(await (await call("explain", { text: "用神有力", ai })).json(), { answer: "自選模型回答。", cached: true });
-    assert.deepEqual(await (await call("explain", { text: "用神有力" })).json(), { answer: TEXT, cached: true });
+    const again = await (await call("explain", { text: "用神有力" })).json();
+    assert.deepEqual([again.answer, again.cached], [TEXT, true]);
     assert.ok(![...env.kv.m.entries()].flat().join().includes("sk-user"));
   } finally {
     delete process.env.AI_BASE_URL;
@@ -138,7 +142,7 @@ test("explain:揀中嘅就係術語 → 免費模型唔使出場,五種語言都
 test("explain:句中有術語 → 釋義入 prompt;冇術語就唔亂加;各種寫法都認得", async () => {
   const { findEntries } = await loadLib("explainGlossary");
   await call("explain", { text: "偏印太旺怎麼辦", locale: "zht" });
-  assert.match(promptOf(), /以它為準[^]*- 偏印: 生日主而陰陽相同/);
+  assert.match(promptOf(), /已在答案上方看到[^]*- 偏印: 生日主而陰陽相同/);
   await call("explain", { text: "편인이 강하면", locale: "ko" });
   assert.match(promptOf(), /- 편인\(偏印\): .*일간/);
   await call("explain", { text: "今日天氣", locale: "zht" });
@@ -159,5 +163,66 @@ test("explain:自選 provider 照用佢,釋義一齊交過去", async () => {
   assert.equal(usesSiteModel({ ai: { provider: "workers-ai", model: "@cf/x/y" } }), true);
   assert.equal(usesSiteModel({ ai: { provider: "glm" } }), false);
   const bar = readFileSync(new URL("../components/SelectionToolbar.tsx", import.meta.url), "utf8");
-  assert.match(bar, /fromGlossary \? \([^]*select\.fromGlossary[^]*<AiModelNote/, "術語表答案唔可以標做模型寫");
+  assert.match(bar, /function GlossaryNote[^]*select\.fromGlossary[^]*fromGlossary \? \(\s*<GlossaryNote \/>\s*\) : \(\s*<AiModelNote/, "術語表答案唔可以標做模型寫");
+});
+
+// 免費模型 2026-27 年實測寫過嘅錯句,同埋各語言嘅同類寫法
+const WRONG = [
+  ["zht", "偏印太旺怎麼辦", "偏印", "偏印是與日主陰陽相異的十神。", "多動手,少空想。"],
+  ["zhs", "伤官很旺的人", "傷官", "伤官是生日主的力量。", "这种人点子多,常与上司争执。"],
+  ["en", "too much Indirect Resource", "偏印", "It is produced by the Day Master.", "You may think a lot and act little."],
+  ["ja", "傷官が強い人", "傷官", "傷官は日主（自分自身）を生む要素であり、反骨精神や創造性を象徴します。", "人生では組織のルールとぶつかりやすいです。"],
+  ["ko", "편인이 강하면", "偏印", "편인은 일간이 생하는 별이에요.", "생각이 많고 실천이 적어질 수 있어요."],
+];
+
+test("explain:句中有術語 → 釋義原文喺 facts;模型講反生剋陰陽嘅句子唔會出街,舊緩存一樣", async () => {
+  const { judgePhrase } = await import("../../../scripts/ai-explain-check.mjs");
+  for (const [locale, text, term, wrong, good] of WRONG) {
+    use(`${wrong} ${good}`);
+    for (const cached of [undefined, true]) {
+      const d = await (await call("explain", { text, locale })).json();
+      assert.equal(d.answer, good, `${locale} ${cached}`);
+      assert.equal(d.cached, cached);
+      assert.match(d.facts[0].text, /日主|Day Master|일간/);
+      assert.equal(judgePhrase(d, term, locale, /./), "");
+      assert.equal(judgePhrase({ ...d, answer: wrong }, term, locale, /./), "relation reversed", `實測腳本要捉到 ${locale}`);
+      assert.equal(judgePhrase({ answer: good }, term, locale, /./), "glossary entry not shown");
+    }
+    assert.equal(env.ai.calls.length, 1);
+
+    use(wrong);
+    const only = await (await call("explain", { text, locale })).json();
+    assert.equal(only.source, "glossary", `${locale} 一句都唔剩 → 淨係釋義`);
+    assert.match(only.answer, /日主|Day Master|일간/);
+  }
+});
+
+test("explain:免費模型實測寫過嘅錯句全部刪走,講生活嘅句子留低", async () => {
+  const { dropStructure } = await loadLib("explainGuard");
+  for (const [locale, wrong] of [
+    ["zhs", "伤官指的是日元所生且阴阳相反的十神,比如甲木日生辛金就是伤官。"],
+    ["zht", "因為牛年和魚年都是陰,生肖屬土。"],
+    ["en", "This happens when your supportive resources are of the same element as yourself. It shares your same polarity."],
+    ["ja", "「傷官」とは、日柱（自分）と同じ陰陽だが、相反する五行の要素を持つ星のことです。"],
+    ["ko", "편인은 일간이 태어나면서 음양이 같은 십성을 의미해요."],
+  ])
+    assert.equal(dropStructure(wrong, locale), "", wrong);
+  for (const [locale, good] of [
+    ["zht", "人生中常有新點子。先做一件小事,再想下一步。"],
+    ["en", "You may overthink. Pick one small step today."],
+    ["ja", "学生のころから一人で考えるのが好きです。自分自身のペースを大切に。"],
+    ["ko", "생활 속에서 생각이 많아요. 주변의 지지를 받아 작은 일부터 해 보세요."],
+  ])
+    assert.equal(dropStructure(good, locale), good);
+});
+
+test("explain:釋義冇講五行陰陽,模型嘅答案原樣返", async () => {
+  const line = "變卦由陰陽轉換而來。";
+  use(line);
+  assert.equal((await (await call("explain", { text: "變卦怎麼看" })).json()).answer, line);
+});
+
+test("explain:工具列喺模型答案上面顯示釋義原文", () => {
+  const bar = readFileSync(new URL("../components/SelectionToolbar.tsx", import.meta.url), "utf8");
+  assert.match(bar, /facts\.map\([^]*\{f\.text\}[^]*<GlossaryNote \/>[^]*<ReactMarkdown/);
 });

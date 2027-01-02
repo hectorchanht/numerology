@@ -58,6 +58,7 @@
     "lib/jaKanji.ts",
     "lib/jaKanji.data.ts",
     "lib/explainGlossary.ts",
+    "lib/explainGuard.ts",
     "lib/scriptDom.ts",
     "lib/locations.ts",
     "lib/crossView.ts",

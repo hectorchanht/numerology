@@ -49,13 +49,20 @@ export async function findEntries(text: string, locale: AiLocale): Promise<{ ent
 
 const entryText = (g: GlossaryTerm, locale: AiLocale): string => getPack(locale)?.glossary[g.term] ?? g[baseDict(locale)];
 
-/**
- * 揀中嘅成段就係一個術語 → 直接用釋義作答,唔使問模型;否則 null。
- * 實測(2027-01-02)免費模型就算攞住釋義都會改錯:傷官「日主所生」寫成「生日主」。
- */
-export async function glossaryAnswer(text: string, locale: AiLocale): Promise<string | null> {
+/** 一條釋義:term 係當前語言嘅叫法,text 係術語表原文。 */
+export interface GlossaryFact {
+  term: string;
+  text: string;
+}
+
+/** 選中文字對應嘅釋義;exact = 成段就係嗰個術語,可以直接當答案,唔使問模型。 */
+export async function glossaryLookup(text: string, locale: AiLocale): Promise<{ facts: GlossaryFact[]; exact: boolean }> {
   const { entries, exact } = await findEntries(text, locale);
-  return exact ? entries.map((g) => entryText(g, locale)).join("\n\n") : null;
+  const term = (g: GlossaryTerm) => {
+    const l = getPack(locale)?.terms[g.term] ?? g.term;
+    return l === g.term ? l : `${l}(${g.term})`;
+  };
+  return { facts: entries.map((g) => ({ term: term(g), text: entryText(g, locale) })), exact };
 }
 
 const LEAD: Record<AiLocale, string> = {
@@ -66,13 +73,20 @@ const LEAD: Record<AiLocale, string> = {
   ko: "다음은 이 사이트 용어집의 풀이이며 이미 확인된 내용이에요. 반드시 이 내용을 따라 주세요. 첫 문장에서 그 뜻을 쉽게 말하고, 이어서 어긋나지 않는 보충만 써 주세요. 내용을 바꾸거나 다른 것으로 설명하지 마세요.",
 };
 
-/** 交俾模型嘅事實段;術語表冇 → 空字串,照舊由模型自己答。 */
-export async function glossaryFacts(text: string, locale: AiLocale): Promise<string> {
-  const { entries } = await findEntries(text, locale);
-  if (!entries.length) return "";
-  const lines = entries.map((g) => {
-    const l = getPack(locale)?.terms[g.term] ?? g.term;
-    return `- ${l === g.term ? l : `${l}(${g.term})`}: ${entryText(g, locale)}`;
-  });
-  return `${LEAD[locale]}\n${lines.join("\n")}`;
+/**
+ * 免費模型用:釋義已經原文顯示喺答案上面,佢只需要答選中文字其餘嘅部分。
+ * 實測(2027-01-02)叫佢重述釋義會改錯:傷官「日主所生」寫成「生日主」。
+ */
+const REST: Record<AiLocale, string> = {
+  zht: "讀者已在答案上方看到以下術語表釋義原文。請直接回答選取文字的其餘部分:這種情況在生活上代表什麼;如果問的是怎麼辦,就給一兩個具體做法。用釋義裏的性格、事業、財運等含義作依據。生剋關係和陰陽異同已由釋義說明,答案只談生活上的表現。",
+  zhs: "读者已在答案上方看到以下术语表释义原文。请直接回答选取文字的其余部分:这种情况在生活上代表什么;如果问的是怎么办,就给一两个具体做法。用释义里的性格、事业、财运等含义作依据。生克关系和阴阳异同已由释义说明,答案只谈生活上的表现。",
+  en: "The reader already sees this glossary entry, word for word, above your answer. Answer the rest of the selected text: what the situation means in daily life, or, if it asks what to do, one or two concrete steps. Base it on the character, career and money meanings in the entry. The entry already covers which element produces or controls which, and polarity, so write only about how it shows in life.",
+  ja: "読者には次の用語集の説明が、そのまま答えの上に表示されています。選んだ言葉の残りの部分に答えてください。その状態が暮らしの中でどう表れるかを書き、どうすればよいかを聞いている場合は具体的な方法を一つか二つ挙げます。説明にある性格・仕事・財の意味を根拠にします。生剋と陰陽は説明に書いてあるので、暮らしでの表れ方だけを書いてください。",
+  ko: "독자는 다음 용어집 풀이를 답변 바로 위에서 그대로 보고 있어요. 고른 글의 나머지 부분에 답해 주세요. 그 상태가 생활에서 어떻게 나타나는지 쓰고, 어떻게 해야 하는지 묻는 글이면 구체적인 방법을 한두 가지 알려 주세요. 풀이에 있는 성격, 일, 재물의 뜻을 근거로 삼으세요. 생극과 음양은 풀이에 이미 있으니 생활에서 나타나는 모습만 써 주세요.",
+};
+
+/** 交俾模型嘅事實段;術語表冇 → 空字串,照舊由模型自己答。shown = 釋義會另外顯示俾讀者。 */
+export function factsPrompt(facts: GlossaryFact[], locale: AiLocale, shown: boolean): string {
+  if (!facts.length) return "";
+  return `${(shown ? REST : LEAD)[locale]}\n${facts.map((f) => `- ${f.term}: ${f.text}`).join("\n")}`;
 }

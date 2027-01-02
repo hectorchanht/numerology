@@ -20,5 +20,6 @@ node scripts/ai-explain-check.mjs [base URL]
 ```
 
 - A selected glossary term is answered from the glossary itself, in all five languages, with no model. Given the entry, the free model still changed it on 2027-01-02 (傷官, which the Day Master produces, came back as "produces the Day Master").
-- A longer selection that contains a term goes to the model with the entry attached. The script checks only that the main point came through, so read those answers.
+- A longer selection that contains a term: the route returns the entry word for word in `facts` (shown above the answer) and asks the site's free model only about the rest. Model sentences about what produces or controls the Day Master, or about polarity, are removed when the entry already covers that (`apps/web/lib/explainGuard.ts`). If nothing is left, the entry is the answer.
+- The script asks each of five phrases three times. It fails when the entry is missing or the model's part states the relation the wrong way round. Its patterns are written out per term, separate from the route's filter, so one blind spot does not hide the other. They do not check other facts, so read those answers.
 - It fails on Simplified-only characters in a Japanese answer. About 30 s.

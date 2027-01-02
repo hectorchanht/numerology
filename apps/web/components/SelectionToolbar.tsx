@@ -25,6 +25,7 @@ import { lookupTerm, termText, markdownTermComponents } from "@/lib/highlightTer
 import { requestChatAsk, isChatAvailable } from "@/lib/chatJump";
 import { go } from "@/lib/nav";
 import { aiRequestParts } from "@/lib/aiSettings";
+import type { GlossaryFact } from "@/lib/explainGlossary";
 import { AiModelNote } from "@/components/AiModelNote";
 
 /* ── 選詞浮動工具列 ─────────────────────────────────────────────
@@ -104,6 +105,17 @@ function selectedText(): { text: string; rect: DOMRect } | null {
   return { text, rect };
 }
 
+/** 標明呢段出自本站術語表,唔係模型寫。 */
+function GlossaryNote() {
+  const { t } = useLocale();
+  return (
+    <span style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--label-2)" }}>
+      <Icon name="book" small />
+      {t("select.fromGlossary")}
+    </span>
+  );
+}
+
 export function SelectionToolbar() {
   const { t, locale } = useLocale();
   const { speak, stop, isPlaying, currentLang } = useSpeech();
@@ -112,6 +124,8 @@ export function SelectionToolbar() {
   const [answer, setAnswer] = useState("");
   /** 答案出自本站術語表(唔係模型寫):標明來源,唔顯示模型同「重新生成」。 */
   const [fromGlossary, setFromGlossary] = useState(false);
+  /** 選中句子入面嘅術語釋義原文:顯示喺模型答案上面。 */
+  const [facts, setFacts] = useState<GlossaryFact[]>([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
@@ -211,6 +225,7 @@ export function SelectionToolbar() {
     setLoading(true);
     setAnswer("");
     setFromGlossary(false);
+    setFacts([]);
     setErr("");
     fetch("/api/explain", {
       method: "POST",
@@ -221,6 +236,7 @@ export function SelectionToolbar() {
         const d = (await r.json().catch(() => ({}))) as {
           answer?: string;
           source?: string;
+          facts?: GlossaryFact[];
           error?: string;
         };
         if (!r.ok) throw new Error(d.error || t("select.explainFail"));
@@ -230,6 +246,7 @@ export function SelectionToolbar() {
         if (!dead) {
           setAnswer(d.answer ?? "");
           setFromGlossary(d.source === "glossary");
+          setFacts(d.facts ?? []);
           setLoading(false);
         }
       })
@@ -263,7 +280,7 @@ export function SelectionToolbar() {
 
   const copyAnswer = async () => {
     try {
-      await navigator.clipboard.writeText(answer);
+      await navigator.clipboard.writeText([...facts.map((f) => `${f.term}\n${f.text}`), answer].join("\n\n"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -391,9 +408,23 @@ export function SelectionToolbar() {
           ) : err ? (
             <span style={{ color: "var(--accent-text)" }}>{err}</span>
           ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTermComponents}>
-              {answer}
-            </ReactMarkdown>
+            <>
+              {facts.length ? (
+                <div data-explain-facts style={{ marginBottom: 12, paddingBottom: 12, borderBottom: "1px solid var(--sep)" }}>
+                  {facts.map((f) => (
+                    <p key={f.term} style={{ margin: "0 0 8px" }}>
+                      <strong>{f.term}</strong>
+                      <br />
+                      {f.text}
+                    </p>
+                  ))}
+                  <GlossaryNote />
+                </div>
+              ) : null}
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTermComponents}>
+                {answer}
+              </ReactMarkdown>
+            </>
           )
         ) : (
           <span>{termDef ? termText(termDef, locale) : null}</span>
@@ -411,10 +442,7 @@ export function SelectionToolbar() {
           }}
         >
           {fromGlossary ? (
-            <span style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--label-2)" }}>
-              <Icon name="book" small />
-              {t("select.fromGlossary")}
-            </span>
+            <GlossaryNote />
           ) : (
             <AiModelNote style={{ flexBasis: "100%" }} />
           )}

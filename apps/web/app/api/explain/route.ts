@@ -5,13 +5,14 @@ import { sha256hex } from "@/lib/hash";
 import { AI_CACHE_TTL_SECONDS, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
 import { explainAi, explainAnswer, explainCacheSeed, explainMaxTokens, usesSiteModel } from "@/lib/explain";
-import { glossaryAnswer, glossaryFacts } from "@/lib/explainGlossary";
+import { factsPrompt, glossaryLookup } from "@/lib/explainGlossary";
+import { dropStructure, statesStructure } from "@/lib/explainGuard";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-/** prompt 版本:改 prompt 即換緩存鍵,不串味。v2 = 附上術語表釋義(免費模型自己答會錯)。 */
-const PROMPT_VERSION = "explain/v2";
+/** prompt 版本:改 prompt 即換緩存鍵,不串味。v3 = 釋義另外顯示,免費模型只答其餘部分。 */
+const PROMPT_VERSION = "explain/v3";
 const MAX_TEXT_LEN = 40;
 
 const SYS: Record<string, string> = {
@@ -28,6 +29,8 @@ const SYS: Record<string, string> = {
  * 與報告路由共用同一個 $2/月 KV 預算守衛
  * (超支 → 乾淨 JSON 429,不燒錢);命中 KV 緩存則零消耗。
  * 選中嘅成段係術語 → 免費模型唔使出場,直接用術語表釋義(source: "glossary")。
+ * 句中有術語 → 免費模型只答其餘部分;釋義原文喺 facts 一齊返,講日主、五行、陰陽等結構嘅句子刪走
+ * (一句都唔剩就淨係返釋義)。用戶自選嘅 provider 照舊自己答,釋義入 prompt。
  * 選取文字限 2–40 字,防止濫用。
  */
 export async function POST(req: Request): Promise<Response> {
@@ -39,8 +42,17 @@ export async function POST(req: Request): Promise<Response> {
     if (!text || text.length < 2) throw new Error("請選取至少兩個字");
     if (text.length > MAX_TEXT_LEN) throw new Error("選取文字過長,請縮短至 40 字內");
 
-    const entry = usesSiteModel(body) ? await glossaryAnswer(text, locale) : null;
-    if (entry) return Response.json({ answer: entry, source: "glossary" });
+    const { facts, exact } = await glossaryLookup(text, locale);
+    const shown = usesSiteModel(body) && facts.length > 0;
+    const fromGlossary = () => Response.json({ answer: facts.map((f) => f.text).join("\n\n"), source: "glossary" });
+    if (shown && exact) return fromGlossary();
+    const guarded = shown && facts.some((f) => statesStructure(f.text));
+    /** 緩存存模型原文,出口先刪句:規則改咗,舊緩存即刻跟。 */
+    const respond = (raw: string, cached?: true) => {
+      const answer = guarded ? dropStructure(raw, locale) : raw;
+      if (shown && !answer) return fromGlossary();
+      return Response.json({ answer, ...(shown ? { facts } : {}), ...(cached ? { cached } : {}) });
+    };
 
     // 字形鎖:寫緩存前轉;命中亦再鎖一次(冪等,修正舊緩存)。純 CPU,零 AI 調用。
     const lock = (await scriptLocker(locale)) ?? ((s: string) => s);
@@ -51,19 +63,19 @@ export async function POST(req: Request): Promise<Response> {
     if (kv && body.fresh !== true) {
       try {
         const hit = await kv.get(cacheKey);
-        if (hit) return Response.json({ answer: lock(hit), cached: true });
+        if (hit) return respond(lock(hit), true);
       } catch {
         /* 讀失敗按 miss 處理 */
       }
     }
 
-    const facts = await glossaryFacts(text, locale);
+    const given = factsPrompt(facts, locale, shown);
     const { text: answer } = await chatComplete(
       {
         kind: "chat",
         maxTokens: explainMaxTokens(ai),
         system: [{ text: SYS[locale] ?? SYS.zht }],
-        messages: [{ role: "user", content: `解釋「${text}」是什麼意思。${facts ? `\n\n${facts}` : ""}` }],
+        messages: [{ role: "user", content: `解釋「${text}」是什麼意思。${given ? `\n\n${given}` : ""}` }],
       },
       ai,
     );
@@ -75,7 +87,7 @@ export async function POST(req: Request): Promise<Response> {
         /* 寫入失敗不影響已返回的響應 */
       }
     }
-    return Response.json({ answer: out });
+    return respond(out);
   } catch (err) {
     return errorResponse(err, { fallback: "AI 解釋失敗", stage: "ai" });
   }
