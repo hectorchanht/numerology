@@ -201,6 +201,7 @@ test("explain:免費模型實測寫過嘅錯句全部刪走,講生活嘅句子�
   const { dropStructure } = await loadLib("explainGuard");
   for (const [locale, wrong] of [
     ["zhs", "伤官指的是日元所生且阴阳相反的十神,比如甲木日生辛金就是伤官。"],
+    ["zht", "「偏印」指的是主星和身宮同性質的神煞之一,影響人的學問與專長。"],
     ["zht", "因為牛年和魚年都是陰,生肖屬土。"],
     ["en", "This happens when your supportive resources are of the same element as yourself. It shares your same polarity."],
     ["ja", "「傷官」とは、日柱（自分）と同じ陰陽だが、相反する五行の要素を持つ星のことです。"],
@@ -214,6 +215,14 @@ test("explain:免費模型實測寫過嘅錯句全部刪走,講生活嘅句子�
     ["ko", "생활 속에서 생각이 많아요. 주변의 지지를 받아 작은 일부터 해 보세요."],
   ])
     assert.equal(dropStructure(good, locale), good);
+  // 重新定義術語 → 刪;講成個選中句子 → 留
+  for (const [locale, term, wrong, good] of [
+    ["zht", "偏印", "「偏印」指的是一種偏財運。", "「偏印太旺」就是指想得多、做得少。"],
+    ["en", "Indirect Resource", "Indirect Resource refers to hidden income.", "\"Too much Indirect Resource\" means you may overthink."],
+    ["ja", "傷官", "傷官とは、情に厚い星です。", "「傷官が強い人」とは、独自の考えを持つ人です。"],
+    ["ko", "편인(偏印)", "편인은 재물의 별이에요.", "편인이 강하면 생각이 많아요."],
+  ])
+    assert.equal(dropStructure(`${wrong} ${good}`, locale, [term]), good, locale);
 });
 
 test("explain:釋義冇講五行陰陽,模型嘅答案原樣返", async () => {

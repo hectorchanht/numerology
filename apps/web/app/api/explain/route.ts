@@ -49,7 +49,7 @@ export async function POST(req: Request): Promise<Response> {
     const guarded = shown && facts.some((f) => statesStructure(f.text));
     /** 緩存存模型原文,出口先刪句:規則改咗,舊緩存即刻跟。 */
     const respond = (raw: string, cached?: true) => {
-      const answer = guarded ? dropStructure(raw, locale) : raw;
+      const answer = guarded ? dropStructure(raw, locale, facts.map((f) => f.term)) : raw;
       if (shown && !answer) return fromGlossary();
       return Response.json({ answer, ...(shown ? { facts } : {}), ...(cached ? { cached } : {}) });
     };

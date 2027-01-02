@@ -21,7 +21,7 @@ const CASES = [
  */
 const REVERSED = {
   偏印: {
-    zht: /日主(?:所|會|去|能)?[生剋](?!活)|[剋克洩](?:制|住)?日主|[陰陽性極][^。]{0,8}(?:相異|相反|不同)/,
+    zht: /日主(?:所|會|去|能)?[生剋](?!活)|[剋克洩](?:制|住)?日主|[陰陽性極][^。]{0,8}(?:相異|相反|不同)|神煞/,
     en: /day master(?: itself)?\s+(?:\w+\s+)?(?:produc|nourish|generat|creat|control)|(?:produced|nourished|generated|created) by (?:the |your )?day master|controls (?:the |your )?day master|(?:opposite|different) (?:yin|polarit)/i,
     ko: /일간이[^.]{0,8}[생극]하|일간을[^.]{0,6}극|음양이[^.]{0,6}(?:다르|다른|반대)/,
   },
