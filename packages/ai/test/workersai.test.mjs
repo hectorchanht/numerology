@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chatStream, chatComplete} from "../dist/client.js";
 import { budgetMonthKey, BUDGET_NEURONS} from "../dist/budget.js";
 import { DEAD_MODELS_KV_KEY } from "../dist/deadModels.js";
+import { AI_LOCALES, localeDirective } from "../dist/prompts.js";
 import { sseStream } from "./sse.mjs";
 
 function memKv(seed = {}) {
@@ -55,6 +56,21 @@ assert.ok(sentMsgs[0].content.includes(""));
 const total = Number(await kv.get(budgetMonthKey()));
 assert.equal(total, 1.2);
 });
+
+// —— 每種語言嘅指令都要送到 user 消息(2027-01-02:日、韓漏咗,韓文報告成篇簡體) ——
+for (const locale of AI_LOCALES) {
+  test(`workers-ai:${locale} 語言指令前置到首條 user 消息`, async () => {
+    const captured = {};
+    const stream = chatStream(
+      { kind: "report", system: [{ text: "人設" }, { text: localeDirective(locale) }], messages: MSGS, maxTokens: 100 },
+      { provider: "workers-ai", aiBinding: { ai: fakeBinding(captured, [{ response: "a", usage: { neurons: 1 } }]), kv: memKv() } },
+    );
+    await stream.finalMessage();
+    const user = captured.input.messages[1].content;
+    assert.ok(user.startsWith(localeDirective(locale)), "開頭要有語言指令");
+    assert.equal(user.endsWith(localeDirective(locale)), locale === "ja" || locale === "ko", "日、韓收尾再講一次;其餘語言 prompt 不變");
+  });
+}
 
 // —— 無 binding 時給明確報錯 ——
 test("workers-ai:无 binding 抛明确错误(含指引)", () => {

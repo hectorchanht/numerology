@@ -10,6 +10,7 @@ import {
 import { listModels } from "@dawn-studio/ai-cache";
 import { recordDeadModel } from "./deadModels.js";
 import { WORKERS_AI_DEFAULT_MODEL } from "./workersAiModels.js";
+import { AI_LOCALES, localeDirective } from "./prompts.js";
 
 /**
  * 多 provider 解讀層:排盤永遠本地確定性計算、不花錢;只有 AI 解讀/對話走這裡。
@@ -1129,17 +1130,21 @@ export function chatStream(req: CompletionRequest, opts?: ProviderOptions): Text
  * 但放在 user 消息開頭則穩定輸出繁體。故 workers-ai 路徑下,把語言指令塊
  * 同時前置到第一條 user 消息(原 system 塊保留,雙保險)。
  */
+const LOCALE_DIRECTIVES = AI_LOCALES.map((locale) => ({ locale, text: localeDirective(locale) }));
 const LOCALE_DIRECTIVE_RE = /輸出語言|输出语言|Output language/;
 
 function promoteLocaleDirective(
   system: SystemBlock[],
   messages: ChatMessage[],
 ): { systemText: string; messages: { role: string; content: string }[] } {
-  const dirBlock = system.find((b) => LOCALE_DIRECTIVE_RE.test(b.text));
+  const own = LOCALE_DIRECTIVES.find((d) => system.some((b) => b.text.includes(d.text)));
+  const dirBlock = own ?? system.find((b) => LOCALE_DIRECTIVE_RE.test(b.text));
+  // 日、韓:prompt 本身係幾千字中文,淨係開頭講一次會俾後面蓋過(live 實測韓文報告 56 段有 44 段寫咗簡體),收尾再講一次。
+  const tail = own && (own.locale === "ja" || own.locale === "ko") ? `\n\n${own.text}` : "";
   const systemText = system.map((b) => b.text).join("\n\n");
   const mapped = messages.map((m, i) => ({
     role: m.role,
-    content: i === 0 && dirBlock ? `${dirBlock.text}\n\n${m.content}` : m.content,
+    content: i === 0 && dirBlock ? `${dirBlock.text}\n\n${m.content}${tail}` : m.content,
   }));
   return { systemText, messages: mapped };
 }

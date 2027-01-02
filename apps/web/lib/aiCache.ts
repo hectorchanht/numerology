@@ -49,6 +49,8 @@ export async function aiCacheKey(p: AiCacheKeyParts): Promise<string> {
     // 2026-12-27 前,請求方自帶端點的回應會以同一鍵入緩存,事後無法分辨 → 可自帶端點的
     // provider 換鍵作廢;workers-ai / anthropic 不受影響,鍵不變(免重燒 $2 預算)。
     ...(acceptsCallerEndpoint(p.provider) ? { trusted: 1 } : {}),
+    // 日、韓頭一版嘅語言指令冇送到模型面前,答案可能成篇中文 → 換鍵作廢;中、英嘅鍵不變。
+    ...(p.locale === "ja" || p.locale === "ko" ? { lang: 2 } : {}),
   };
   return AI_CACHE_PREFIX + (await sha256hex(JSON.stringify(norm)));
 }

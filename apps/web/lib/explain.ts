@@ -30,7 +30,7 @@ export function explainAnswer(text: string): string {
  * 有自選 → 加入 provider/model/baseURL,唔同模型嘅答案唔會串味。apiKey 絕不入鍵。
  */
 export function explainCacheSeed(promptVersion: string, locale: string, text: string, body: unknown): string {
-  const base = `${promptVersion}|${locale}|${text}`;
+  const base = `${promptVersion}|${locale}${locale === "ja" || locale === "ko" ? "/2" : ""}|${text}`;
   const ai = parseAi({ ai: (body as { ai?: unknown } | null)?.ai });
   const provider = (ai?.provider ?? "workers-ai").toLowerCase();
   if (provider === "workers-ai" && !ai?.model) return base;
