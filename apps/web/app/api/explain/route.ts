@@ -5,12 +5,13 @@ import { sha256hex } from "@/lib/hash";
 import { AI_CACHE_TTL_SECONDS, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
 import { explainAi, explainAnswer, explainCacheSeed, explainMaxTokens } from "@/lib/explain";
+import { glossaryFacts } from "@/lib/explainGlossary";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-/** prompt 版本:改 prompt 即換緩存鍵,不串味。 */
-const PROMPT_VERSION = "explain/v1";
+/** prompt 版本:改 prompt 即換緩存鍵,不串味。v2 = 附上術語表釋義(免費模型自己答會錯)。 */
+const PROMPT_VERSION = "explain/v2";
 const MAX_TEXT_LEN = 40;
 
 const SYS: Record<string, string> = {
@@ -52,12 +53,13 @@ export async function POST(req: Request): Promise<Response> {
       }
     }
 
+    const facts = await glossaryFacts(text, locale);
     const { text: answer } = await chatComplete(
       {
         kind: "chat",
         maxTokens: explainMaxTokens(ai),
         system: [{ text: SYS[locale] ?? SYS.zht }],
-        messages: [{ role: "user", content: `解釋「${text}」是什麼意思。` }],
+        messages: [{ role: "user", content: `解釋「${text}」是什麼意思。${facts ? `\n\n${facts}` : ""}` }],
       },
       ai,
     );

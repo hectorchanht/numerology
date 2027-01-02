@@ -114,3 +114,25 @@ test("explain route 用埋以上三個 helper", () => {
   assert.match(route, /maxTokens: explainMaxTokens\(ai\)/);
   assert.match(route, /explainAnswer\(answer\)/);
 });
+
+test("explain:術語表有嘅詞 → 釋義入 prompt(五種語言、當地寫法、簡體、夾喺句中都中);冇就唔亂加", async () => {
+  const { findEntries } = await loadLib("explainGlossary");
+  const ask = async (text, locale) => {
+    await call("explain", { text, locale });
+    return promptOf();
+  };
+  assert.match(await ask("偏印", "zht"), /生日主而陰陽相同的十神/);
+  assert.match(await ask("偏印", "zhs"), /生日主而阴阳相同的十神/);
+  assert.match(await ask("Indirect Resource", "en"), /nourishes Day Master with same polarity/);
+  assert.match(await ask("偏印", "ja"), /日主を生じ、陰陽が同じ/);
+  assert.match(await ask("편인", "ko"), /편인\(偏印\): .*일간/);
+
+  const names = async (text, locale) => (await findEntries(text, locale)).map((g) => g.term);
+  for (const [text, locale] of [["伤官", "zhs"], ["伤官", "en"], ["Hurting Officer", "en"], ["傷官", "ja"], ["상관", "ko"], ["상관은", "ko"], ["상관(傷官)", "ko"]])
+    assert.deepEqual(await names(text, locale), ["傷官"], `${locale} ${text}`);
+  assert.deepEqual(await names("官禄宮", "ja"), ["官祿"]);
+  assert.deepEqual((await names("食神生財,七殺有制", "zht")).sort(), ["七殺", "食神"]);
+  for (const [text, locale] of [["場合によって", "ja"], ["今日天氣", "zht"], ["friendship matters", "en"], ["오늘의 날씨", "ko"]])
+    assert.deepEqual(await names(text, locale), [], `${locale} ${text}`);
+  assert.doesNotMatch(await ask("今日天氣", "zht"), /術語表/);
+});

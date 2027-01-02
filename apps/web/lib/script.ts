@@ -2,6 +2,7 @@ import { lockScriptSync, warmScript, type ZhScript } from "@dawn-studio/zh-conve
 import type { TextStream } from "@numerology/ai";
 import type { Locale } from "./i18n.js";
 import { localTerm } from "./localePacks.js";
+import { fixJaKanji } from "./jaKanji.js";
 
 /**
  * 字形鎖(簡⇄繁)——全站唯一入口,底層用 @dawn-studio/zh-convert(tongwen 詞組級、冪等)。
@@ -15,7 +16,7 @@ import { localTerm } from "./localePacks.js";
 /** UI 字形:zht 繁、zhs 簡;en 頁面上嘅中文(星曜/干支)跟長期規則用繁體。 */
 export const LOCALE_SCRIPT: Record<Locale, ZhScript> = { zht: "zh-Hant", zhs: "zh-Hans", en: "zh-Hant", ja: "zh-Hant", ko: "zh-Hant" };
 
-/** AI 正文字形:en / ja / ko 回覆唔係中文,唔鎖。 */
+/** AI 正文字形:en / ja / ko 回覆唔係中文,唔鎖(ja 另有 fixJaKanji 執走簡體字)。 */
 const AI_SCRIPT: Record<Locale, ZhScript | null> = { zht: "zh-Hant", zhs: "zh-Hans", en: null, ja: null, ko: null };
 
 const warm: Record<ZhScript, boolean> = { "zh-Hant": false, "zh-Hans": false };
@@ -58,10 +59,11 @@ export function lockScript(text: string, loc: Locale, from: ZhScript = "zh-Hans"
 }
 
 /**
- * AI 輸出用:預熱好字典後回傳鎖字函數;en 回傳 null(唔使轉)。
+ * AI 輸出用:預熱好字典後回傳鎖字函數;ja 執走混入嘅簡體字;en / ko 回傳 null(唔使轉)。
  * 純 CPU,零 AI 調用。
  */
 export async function scriptLocker(loc: Locale): Promise<((s: string) => string) | null> {
+  if (loc === "ja") return fixJaKanji;
   const target = AI_SCRIPT[loc];
   if (!target) return null;
   await warmScriptFor(target);
