@@ -36,7 +36,7 @@ function GeRow({ ge, geName, strokesText, z }: {
     <div className="card" style={{ padding: "12px 16px", marginBottom: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontWeight: 700 }}>{geName}</span>
-        <span style={{ color: LUCK_COLOR[ge.luck], fontWeight: 700 }}>{ge.luck}</span>
+        <span style={{ color: LUCK_COLOR[ge.luck], fontWeight: 700 }}>{z(ge.luck)}</span>
       </div>
       <div className="muted" style={{ marginTop: 4, fontSize: 15 }}>
         {strokesText(ge.strokes)} · {z(ge.wuxing)} · {z(ge.shuliName)}
@@ -106,16 +106,16 @@ export default function NameTool() {
       heroName: z(result.surname + result.given),
       heroValue: String(result.score),
       heroUnit: t("name.scoreUnit"),
-      heroNote: t("name.heroNote", { luck: result.zong.luck, name: z(result.zong.shuliName) }),
+      heroNote: t("name.heroNote", { luck: z(result.zong.luck), name: z(result.zong.shuliName) }),
       rows: [
         ...GE_KEYS.map((k) => ({
           label: t(GE_TKEY[k]),
-          value: t("name.strokes", { n: result[k].strokes }) + " · " + z(result[k].wuxing) + " · " + result[k].luck,
+          value: t("name.strokes", { n: result[k].strokes }) + " · " + z(result[k].wuxing) + " · " + z(result[k].luck),
           accent: k === "ren" || k === "zong",
         })),
         {
           label: t("name.sancai"),
-          value: z(result.sancai.combo) + " · " + result.sancai.luck,
+          value: z(result.sancai.combo) + " · " + z(result.sancai.luck),
           accent: true,
         },
       ],
@@ -205,11 +205,11 @@ export default function NameTool() {
               <span className="muted" style={{ marginLeft: 6 }}>{t("name.scoreUnit")}</span>
             </div>
             <div style={{ fontWeight: 700, color: LUCK_COLOR[result.zong.luck] }}>
-              {t("name.heroNote", { luck: result.zong.luck, name: z(result.zong.shuliName) })}
+              {t("name.heroNote", { luck: z(result.zong.luck), name: z(result.zong.shuliName) })}
             </div>
             <div className="muted" style={{ marginTop: 6 }}>{z(result.zong.text)}</div>
             <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700 }}>
-              {t("name.sancai")} <span style={{ color: LUCK_COLOR[result.sancai.luck] }}>{z(result.sancai.combo)} · {result.sancai.luck}</span>
+              {t("name.sancai")} <span style={{ color: LUCK_COLOR[result.sancai.luck] }}>{z(result.sancai.combo)} · {z(result.sancai.luck)}</span>
             </div>
           </div>
 

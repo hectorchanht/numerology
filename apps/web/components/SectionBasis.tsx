@@ -43,16 +43,16 @@ export function SectionBasis({ chart, segKey }: { chart: ChartResult; segKey: st
     }
     if (!f.value) return l.kind === "palace" ? t("zw.noMajor") : t("basis.none");
     switch (l.kind) {
-      case "dayMaster": return `${z(f.value)}${ganWuXing(f.value) ?? ""} · ${t("baziT.yueling")} ${f.vars?.month ?? ""}`;
+      case "dayMaster": return `${z(f.value)}${z(ganWuXing(f.value) ?? "")} · ${t("baziT.yueling")} ${f.vars?.month ?? ""}`;
       case "wuxing": {
-        const strong = t("viz.wxStrong", { el: String(f.vars?.strong ?? "") });
-        const miss = f.vars?.missing ? t("viz.wxMissing", { el: String(f.vars.missing) }) : t("viz.wxAll");
+        const strong = t("viz.wxStrong", { el: z(String(f.vars?.strong ?? "")) });
+        const miss = f.vars?.missing ? t("viz.wxMissing", { el: z(String(f.vars.missing)) }) : t("viz.wxAll");
         return `${strong} · ${miss}`;
       }
       case "luck": return `${f.value} · ${t("fortune.ageRange", { a: f.vars?.a ?? "", b: f.vars?.b ?? "" })}`;
       case "useGod": return `${z(f.value)}${f.source ? ` · ${t("viz.useGodSub")}` : ""}`;
       case "crossSignal":
-        return [z(f.value), String(f.vars?.wuxing ?? ""), t(`cross.rel.${f.vars?.relation}` as TKey), f.vars?.bridge ? t("cross.bridge") : ""]
+        return [z(f.value), z(String(f.vars?.wuxing ?? "")), t(`cross.rel.${f.vars?.relation}` as TKey), f.vars?.bridge ? t("cross.bridge") : ""]
           .filter(Boolean).join(" · ");
       default: return z(f.value);
     }

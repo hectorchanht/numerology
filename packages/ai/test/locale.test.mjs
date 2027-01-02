@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { castChart } from "@numerology/engine";
-import { localeDirective, buildCachedSystem, buildHourInferSystem, SYSTEM_PERSONA } from "../dist/index.js";
+import { localeDirective, buildCachedSystem, buildHourInferSystem, SYSTEM_PERSONA, AI_LOCALES, toAiLocale } from "../dist/index.js";
 
 const birth = { year: 1990, month: 3, day: 18, hour: 14, minute: 0, gender: "男" };
 const chart = castChart(birth);
@@ -42,4 +42,11 @@ test("文風:三地指令寫明通俗簡練,人設含基率與不製造恐懼", 
   assert.ok(SYSTEM_PERSONA.includes("不製造恐懼") || SYSTEM_PERSONA.includes("不制造恐惧"));
   // 起源地與年代只能取自隨附事實,未附則不寫(防止模型自填未經核對的年代)
   assert.ok(SYSTEM_PERSONA.includes("起源地与年代以随附事实为准,未附则不写"));
+});
+
+test("日、韓:指令用該語言寫;toAiLocale 認得全部語言,其餘一律 zht", () => {
+  assert.match(localeDirective("ja"), /日本語/);
+  assert.match(localeDirective("ko"), /한국어/);
+  for (const l of AI_LOCALES) assert.equal(toAiLocale(l), l);
+  for (const bad of ["fr", "", null, undefined, 3, {}]) assert.equal(toAiLocale(bad), "zht");
 });

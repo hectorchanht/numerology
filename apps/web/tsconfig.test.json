@@ -21,6 +21,8 @@
     "lib/birth.ts",
     "lib/stream.ts",
     "lib/i18n.ts",
+    "lib/localePacks.ts",
+    "lib/locales/*.ts",
     "lib/models.ts",
     "lib/providerMeta.ts",
     "lib/primeTimeout.ts",

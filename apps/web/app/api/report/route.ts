@@ -1,5 +1,5 @@
 import { castChart, analyzeFortune } from "@numerology/engine";
-import { streamReport, streamReportSection, activeProviderName } from "@numerology/ai";
+import { streamReport, streamReportSection, activeProviderName, toAiLocale } from "@numerology/ai";
 import { parseBirthInput } from "@/lib/birth";
 import { ensureEnv } from "@/lib/env";
 import { streamToPrimedResponse } from "@/lib/stream";
@@ -44,7 +44,7 @@ export async function POST(req: Request): Promise<Response> {
     const section = typeof body.section === "string" && body.section.trim() ? body.section.trim() : undefined;
     // 多體系一節不受 lens 隔離 → 一律 "both",避免同內容因 lens 不同而分裂快取。
     const lens = section !== "crosssystem" && (body.lens === "bazi" || body.lens === "ziwei") ? body.lens : "both";
-    const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
+    const locale = toAiLocale(body.locale);
     // AI 響應緩存:同一輸入+同一配置直接複用 KV 中的上次結果,不再燒預算。
     // 鍵含 provider/model/locale/lens/section/輸入哈希/人設哈希;只緩存完整成功的響應。
     const kv = sharedCacheKv(ai);

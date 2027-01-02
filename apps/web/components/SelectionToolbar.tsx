@@ -20,7 +20,8 @@ import {
 import { useSpeech, type SpeechLang } from "@dawn-studio/pronounce";
 import { Icon } from "@/components/Icon";
 import { useLocale } from "@/lib/i18n";
-import { lookupTerm, markdownTermComponents } from "@/lib/highlightTerms";
+import { getPack } from "@/lib/localePacks";
+import { lookupTerm, termText, markdownTermComponents } from "@/lib/highlightTerms";
 import { requestChatAsk, isChatAvailable } from "@/lib/chatJump";
 import { go } from "@/lib/nav";
 import { aiRequestParts } from "@/lib/aiSettings";
@@ -272,11 +273,12 @@ export function SelectionToolbar() {
   const jumpToChat = () => {
     if (!sel) return;
     const q =
-      locale === "en"
+      getPack(locale)?.page["解釋「{text}」是什麼意思?"]?.replace("{text}", sel.text) ??
+      (locale === "en"
         ? `What does "${sel.text}" mean?`
         : locale === "zhs"
           ? `解释「${sel.text}」是什么意思?`
-          : `解釋「${sel.text}」是什麼意思?`;
+          : `解釋「${sel.text}」是什麼意思?`);
     requestChatAsk(q);
     go("chat");
     closeAll();
@@ -389,7 +391,7 @@ export function SelectionToolbar() {
             </ReactMarkdown>
           )
         ) : (
-          <span>{termDef?.[locale] ?? termDef?.zht}</span>
+          <span>{termDef ? termText(termDef, locale) : null}</span>
         )}
       </div>
       {isExplain && !loading && (err || answer) ? (

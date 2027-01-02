@@ -17,6 +17,7 @@ function drifted(f, i) {
   const d = f.bazi.daYun[i % f.bazi.daYun.length], y = f.bazi.liuNian[i % f.bazi.liuNian.length];
   return [
     `### ${d.ganZhi}運（–歲／–年）`, `- 歲（-）：${d.ganZhi}運`, `**${d.ganZhi}运（- 岁/-）**`, `### ${d.ganZhi} Luck Period (ages –)`,
+    `### ${d.ganZhi} 대운（–세／–년）`, `### ${d.ganZhi}運（${d.startAge}–${d.endAge}歳／–年）`, `### ${y.year}년（–, –세）`, `### ${y.year}年（甲子、99歳）`,
     `### ${d.ganZhi}運（${d.startAge}–${d.endAge}歲／${d.startYear}–${d.endYear}年）`,
     `### ${y.year}年（–，–歲）`, `### ${y.year}年（甲子，99歲）`, `年（${y.ganZhi}年）`, `流年（${y.ganZhi}年）：承先啟後的一年`, `年${y.ganZhi}之氣漸盛,宜守不宜攻,凡事三思而後行,切忌急進求成。`, `### ${y.year} (${y.ganZhi}, age –)`,
     "紫微大限：無。分析：平穩。", "紫微大限:甲子,留意財帛。", "紫微大限：无",
@@ -24,7 +25,7 @@ function drifted(f, i) {
   ];
 }
 
-for (const locale of ["zht", "zhs", "en"]) {
+for (const locale of ["zht", "zhs", "en", "ja", "ko"]) {
   test(`修復 parity(${locale}):單行與多行狀態下,客戶端 = 服務端`, () => {
     let changed = 0;
     for (const f of fortunes) {

@@ -72,7 +72,7 @@ test("streamFortuneSection:尾行无换行也在 finalMessage 时输出,不丢�
 });
 
 test("streamFortuneSection:各 locale 下流式 == 非流式", async () => {
-  for (const locale of ["zht", "zhs", "en"]) {
+  for (const locale of ["zht", "zhs", "en", "ja", "ko"]) {
     const out = await collect(streamFortuneSection(chart, "dayun", { fortune, locale, ai: aiOpts(chunk(RAW, 4)) }));
     assert.equal(out, fixFortuneHeadings(RAW, fortune, locale), locale);
   }

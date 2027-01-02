@@ -93,4 +93,6 @@ test("speechLang:跟 locale", () => {
   assert.equal(speechLang("zht"), "zh-HK");
   assert.equal(speechLang("zhs"), "zh-CN");
   assert.equal(speechLang("en"), "en-US");
+  assert.equal(speechLang("ja"), "ja-JP");
+  assert.equal(speechLang("ko"), "ko-KR");
 });

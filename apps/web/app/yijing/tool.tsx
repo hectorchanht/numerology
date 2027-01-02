@@ -130,7 +130,7 @@ export default function YijingTool({ historyId }: { historyId?: string }) {
 
   /** 英文界面:Legge 譯文做正文,古文降做下面一行;中文界面照舊只顯示古文 */
   const classic = (zh: string, en: string | undefined) =>
-    loc === "en" && en ? (
+    loc !== "zht" && loc !== "zhs" && en ? (
       <>
         {en}
         <span className="yj-zh">{withTermHighlights(zh, zT)}</span>
@@ -425,7 +425,7 @@ export default function YijingTool({ historyId }: { historyId?: string }) {
               </details>
             )}
 
-            {loc === "en" ? <p className="note yj-src">{yjFmt(yjT("yijing.translation", loc), { src: LEGGE_SOURCE })}</p> : null}
+            {loc !== "zht" && loc !== "zhs" ? <p className="note yj-src">{yjFmt(yjT("yijing.translation", loc), { src: LEGGE_SOURCE })}</p> : null}
 
             {/* 有問題先問要唔要送;擺喺 AI 解卦掣隔籬,唔再喺起卦前要人決定 */}
             {question.trim() ? (

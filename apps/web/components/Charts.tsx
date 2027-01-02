@@ -18,6 +18,7 @@ const PILLAR_KEYS = ["year", "month", "day", "hour"] as const;
 /** 五行分佈:每行一條堆疊條 = 天干地支(實色)+ 藏干(淡色),日主五行加標記。 */
 export function WuxingChart({ chart }: { chart: ChartResult }) {
   const { t } = useLocale();
+  const { z } = useScript();
   const ps = PILLAR_KEYS.map((k) => chart.bazi.fourPillars[k]);
   const vis = wuxingCount(ps);
   const hid = wuxingHiddenCount(ps);
@@ -34,11 +35,11 @@ export function WuxingChart({ chart }: { chart: ChartResult }) {
       {WUXING.map((k) => {
         const v = (vis[k] / max) * 100;
         const h = (hid[k] / max) * 100;
-        const label = t("viz.wxRowAria", { el: k, v: vis[k], h: hid[k] });
+        const label = t("viz.wxRowAria", { el: z(k), v: vis[k], h: hid[k] });
         return (
           <div className={`wxc-row${vis[k] === top && top > 0 ? " hi" : ""}`} key={k}>
             <span className="wxc-el">
-              {k}
+              {z(k)}
               {k === dm ? <span className="wxc-dm">{t("baziT.kvDayMaster")}</span> : null}
             </span>
             <svg className="wxc-bar" role="img" aria-label={label} preserveAspectRatio="none">
@@ -83,8 +84,8 @@ export function ChartSummary({ chart }: { chart: ChartResult }) {
     },
     {
       k: "viz.wxBalance",
-      v: t("viz.wxStrong", { el: strongest.join("") }),
-      sub: missing.length ? t("viz.wxMissing", { el: missing.join("") }) : t("viz.wxAll"),
+      v: t("viz.wxStrong", { el: z(strongest.join("")) }),
+      sub: missing.length ? t("viz.wxMissing", { el: z(missing.join("")) }) : t("viz.wxAll"),
     },
     { k: "viz.soulStars", v: soulStars, sub: t("zw.soulBody", { a: ziwei.soulPalaceBranch, b: ziwei.bodyPalaceBranch }) },
     { k: "viz.fiveClass", v: z(ziwei.fiveElementsClass), sub: `${t("baziT.kvSoulLord")} ${z(ziwei.soul)} · ${t("baziT.kvBodyLord")} ${z(ziwei.body)}` },

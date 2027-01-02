@@ -17,6 +17,7 @@ import {
   type Reading,
 } from "@/lib/history";
 import { useLocale, useScript, type TKey } from "@/lib/i18n";
+import { getPack } from "@/lib/localePacks";
 import { PROVIDER_META } from "@/lib/providerMeta";
 import { Icon } from "@/components/Icon";
 import { useBusy, busyProps, BusyIcon } from "@/lib/busy";
@@ -66,8 +67,9 @@ const LENS_KEYS: Record<string, TKey> = {
  * 記錄只存在本機 IndexedDB,不上傳。
  */
 export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { z } = useScript();
+  const summary = (input: Parameters<typeof summarizeInput>[0]) => summarizeInput(input).replace(/[男女]$/, (g) => z(g));
   const [items, setItems] = useState<Reading[]>([]);
   const [q, setQ] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -220,11 +222,11 @@ export function HistoryPanel({ onRestore }: { onRestore: (r: Reading) => void })
                   ) : (
                     <>
                       <button type="button" className="hist-main" onClick={() => onRestore(r)}>
-                        <span className="avatar" aria-hidden="true">{r.input.gender}</span>
+                        <span className="avatar" aria-hidden="true">{z(r.input.gender)}</span>
                         <span className="lbl hist-text">
                           <span className="hist-name">{displayName(r)}</span>
                           <span className="sub">
-                            {named ? `${summarizeInput(r.input)} · ` : ""}{z(r.chart?.bazi?.lunarDate)}
+                            {named ? `${summary(r.input)} · ` : ""}{getPack(locale) && r.chart?.bazi?.lunarDate ? t("daily.lunar", { date: z(r.chart.bazi.lunarDate) }) : z(r.chart?.bazi?.lunarDate)}
                           </span>
                           <span className="hist-meta">
                             <span className="when">{fmtTime(r.updatedAt)}</span>

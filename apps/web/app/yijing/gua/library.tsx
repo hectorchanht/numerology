@@ -10,9 +10,9 @@ import {
   TRIGRAM_INFO,
   type Hexagram,
   type YijingInterp,
-  type YijingLocale,
 } from "@numerology/knowledge";
 import { useLocale, useScript } from "@/lib/i18n";
+import { baseDict } from "@/lib/localePacks";
 import { DualPronounce } from "@/lib/DualPronounce";
 import { yjT, type YijingLocale as YL } from "@/lib/yijingStrings";
 import { Term, withTermHighlights } from "@/lib/highlightTerms";
@@ -30,7 +30,7 @@ const TAB_IDS: Record<(typeof TABS)[number], string> = {
   advice: "gua.interp.advice",
 };
 
-function TrigramTag({ name, loc }: { name: keyof typeof TRIGRAM_INFO; loc: YijingLocale }) {
+function TrigramTag({ name, loc }: { name: keyof typeof TRIGRAM_INFO; loc: YL }) {
   const info = TRIGRAM_INFO[name];
   const { zT } = useScript();
   return (
@@ -52,7 +52,7 @@ function Detail({ hex, loc, onBack }: { hex: Hexagram; loc: YL; onBack: () => vo
     : "coreMeaning";
   const setTab = (t: (typeof TABS)[number]) =>
     setParams({ tab: t === "coreMeaning" ? null : t }, "replace");
-  const interp: YijingInterp = interpOf(hex, loc as YijingLocale);
+  const interp: YijingInterp = interpOf(hex, baseDict(loc));
   // 卦爻辭 / 大象係繁體正本 → zT(只喺 zhs 轉);interp 已按 locale 出
   const { zT } = useScript();
   return (
@@ -261,7 +261,7 @@ export default function GuaLibrary() {
           )}
           <p className="muted" style={{ marginTop: "1rem", marginBottom: 0 }}>
             <Term term="文王卦序" /> · {all.length}
-            {loc === "en" ? " hexagrams" : loc === "zhs" ? " 卦" : " 卦"}
+            {loc === "en" ? " hexagrams" : loc === "ko" ? "괘" : " 卦"}
           </p>
         </div>
       )}

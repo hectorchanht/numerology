@@ -1,5 +1,16 @@
 /** AI 輸出語言(與界面語言開關對應)。默認繁體(zht)。 */
-export type AiLocale = "zht" | "zhs" | "en";
+export type AiLocale = "zht" | "zhs" | "en" | "ja" | "ko";
+export const AI_LOCALES: readonly AiLocale[] = ["zht", "zhs", "en", "ja", "ko"];
+
+/** 請求體的 locale(不可信) → AiLocale;不認得一律 zht。所有 AI 路由共用。 */
+export function toAiLocale(v: unknown): AiLocale {
+  return (AI_LOCALES as readonly unknown[]).includes(v) ? (v as AiLocale) : "zht";
+}
+
+/** 只有三語的知識庫內容(卦解、科學條目)給日、韓讀者看英文版。 */
+export function contentLocale(l: AiLocale): "zht" | "zhs" | "en" {
+  return l === "ja" || l === "ko" ? "en" : l;
+}
 
 import type { FortuneAnalysis } from "@numerology/engine";
 
@@ -12,6 +23,10 @@ export function localeDirective(locale: AiLocale): string {
     return "【输出语言与文风】请全程使用简体中文撰写,包括标题、术语解释与标点习惯。文风通俗简练:句子短,用词准,可略带古雅(四字词、对仗偶尔一用),现代读者一读就懂;用规范书面语,不堆砌之乎者也。";
   if (locale === "en")
     return "[Output language and style] Write the entire response in English, including headings, terminology explanations, and punctuation conventions. Style: plain, concise, slightly elevated English — short sentences, precise words, no filler and no archaic flourish. Keep proper nouns (stem/branch/star/palace names) in their original Chinese characters with an English gloss on first use.";
+  if (locale === "ja")
+    return "【出力言語と文体】見出し・用語の説明・句読点を含め、回答全体を日本語(です・ます調)で書いてください。漢字は日本の新字体(運・気・数・図・戦)を使います。文は短く、語は正確に、現代の読者が一度で分かる文章にします。干支・星・宮の名前は漢字のまま書き、初出でやさしい日本語の説明を添えます。上の指示に出てくる中国語の用語は日本の四柱推命・紫微斗数の用語に置き換えます(十神→通変星、八字→四柱推命、流年→年運)。指示で「原样照抄」とされた小見出しと【】の標識はそのまま写してください。";
+  if (locale === "ko")
+    return "[출력 언어와 문체] 제목, 용어 설명, 문장 부호까지 답변 전체를 한국어(해요체)로 써 주세요. 문장은 짧게, 낱말은 정확하게, 처음 읽는 사람도 바로 이해할 수 있게 씁니다. 간지·별·궁 이름은 한글로 쓰고 처음 나올 때만 한자를 괄호에 함께 적습니다(예: 정관(正官)). 위 지시에 나오는 중국어 용어는 한국 사주명리·자미두수에서 쓰는 말로 바꿉니다(十神→십성, 八字→사주, 流年→세운). 지시에서 그대로 옮기라고 한(原样照抄) 소제목과 【】 표지는 바꾸지 말고 그대로 옮겨 주세요.";
   return "【輸出語言與文風】請全程使用繁體中文撰寫,包括標題、術語解釋與標點習慣。文風通俗簡練:句子短,用詞準,可略帶古雅(四字詞、對仗偶爾一用),港台、內地、星馬讀者一讀就懂。全文用規範書面語,因為讀者遍及各地:不用粵語口語字(嘅、咗、喺、唔、嚟、佢、啲),「係」作「是」解時寫「是」;也不堆砌之乎者也。";
 }
 
@@ -21,20 +36,20 @@ export function localeDirective(locale: AiLocale): string {
  * 否則會出現"正文繁體、標題簡體"的錯位。
  */
 export const SEGMENT_TITLES: Record<string, Record<AiLocale, string>> = {
-  personality: { zht: "性格特質", zhs: "性格特质", en: "Personality Traits" },
-  career: { zht: "事業方向", zhs: "事业方向", en: "Career Direction" },
-  wealth: { zht: "財富特點", zhs: "财富特点", en: "Wealth Profile" },
-  relationship: { zht: "感情婚姻", zhs: "感情婚姻", en: "Relationships & Marriage" },
-  health: { zht: "健康提示", zhs: "健康提示", en: "Health Notes" },
-  luck: { zht: "大運流年概覽", zhs: "大运流年概览", en: "Luck Cycle Overview" },
-  crosssystem: { zht: "多體系交叉", zhs: "多体系交叉", en: "Cross-System Reading" },
-  advice: { zht: "總體建議 · 開運參考", zhs: "总体建议 · 开运参考", en: "Overall Advice & Remedies" },
-  overview: { zht: "一、當前總覽", zhs: "一、当前总览", en: "1. Current Overview" },
-  dayun: { zht: "二、大運逐步精講", zhs: "二、大运逐步精讲", en: "2. Major Luck Periods in Detail" },
-  review: { zht: "三、回看校準", zhs: "三、回看校准", en: "3. Review & Calibration" },
-  future: { zht: "四、未來流年走向", zhs: "四、未来流年走向", en: "4. Upcoming Annual Trends" },
-  rhythm: { zht: "五、節奏與轉折", zhs: "五、节奏与转折", en: "5. Rhythm & Turning Points" },
-  action: { zht: "六、行動建議", zhs: "六、行动建议", en: "6. Actionable Advice" },
+  personality: { zht: "性格特質", zhs: "性格特质", en: "Personality Traits", ja: "性格の特徴", ko: "성격 특징" },
+  career: { zht: "事業方向", zhs: "事业方向", en: "Career Direction", ja: "仕事の方向性", ko: "직업 방향" },
+  wealth: { zht: "財富特點", zhs: "财富特点", en: "Wealth Profile", ja: "財運の特徴", ko: "재물 특징" },
+  relationship: { zht: "感情婚姻", zhs: "感情婚姻", en: "Relationships & Marriage", ja: "恋愛・結婚", ko: "연애·결혼" },
+  health: { zht: "健康提示", zhs: "健康提示", en: "Health Notes", ja: "健康の注意点", ko: "건강 참고" },
+  luck: { zht: "大運流年概覽", zhs: "大运流年概览", en: "Luck Cycle Overview", ja: "大運・年運の概要", ko: "대운·세운 개요" },
+  crosssystem: { zht: "多體系交叉", zhs: "多体系交叉", en: "Cross-System Reading", ja: "複数の占術で照合", ko: "여러 체계 교차 비교" },
+  advice: { zht: "總體建議 · 開運參考", zhs: "总体建议 · 开运参考", en: "Overall Advice & Remedies", ja: "総合アドバイス · 開運の参考", ko: "종합 조언 · 개운 참고" },
+  overview: { zht: "一、當前總覽", zhs: "一、当前总览", en: "1. Current Overview", ja: "1. 現在の全体像", ko: "1. 현재 총평" },
+  dayun: { zht: "二、大運逐步精講", zhs: "二、大运逐步精讲", en: "2. Major Luck Periods in Detail", ja: "2. 大運を順に詳しく", ko: "2. 대운 단계별 풀이" },
+  review: { zht: "三、回看校準", zhs: "三、回看校准", en: "3. Review & Calibration", ja: "3. 過去との照合", ko: "3. 지난날 돌아보기" },
+  future: { zht: "四、未來流年走向", zhs: "四、未来流年走向", en: "4. Upcoming Annual Trends", ja: "4. これからの年運", ko: "4. 앞으로의 세운 흐름" },
+  rhythm: { zht: "五、節奏與轉折", zhs: "五、节奏与转折", en: "5. Rhythm & Turning Points", ja: "5. リズムと転機", ko: "5. 리듬과 전환점" },
+  action: { zht: "六、行動建議", zhs: "六、行动建议", en: "6. Actionable Advice", ja: "6. 行動アドバイス", ko: "6. 행동 조언" },
 };
 
 /** 取某章節在指定語言下的標題(缺失時回落簡體,再缺失回落 key 本身)。 */
@@ -136,6 +151,8 @@ export function dayunHeadingLine(
 ): string {
   if (locale === "en")
     return `### ${d.ganZhi} Luck Period (ages ${d.startAge}–${d.endAge} / ${d.startYear}–${d.endYear})`;
+  if (locale === "ja") return `### ${d.ganZhi}運（${d.startAge}–${d.endAge}歳／${d.startYear}–${d.endYear}年）`;
+  if (locale === "ko") return `### ${d.ganZhi} 대운 (${d.startAge}–${d.endAge}세 / ${d.startYear}–${d.endYear}년)`;
   const yun = locale === "zhs" ? "运" : "運";
   const sui = locale === "zhs" ? "岁" : "歲";
   return `### ${d.ganZhi}${yun}（${d.startAge}–${d.endAge}${sui}／${d.startYear}–${d.endYear}年）`;
@@ -144,6 +161,8 @@ export function dayunHeadingLine(
 /** 流年小標題成品行(與【小標題清單】同源,供 prompt 與服務端後處理共用)。 */
 export function liuNianHeadingLine(y: { year: number; ganZhi: string; age: number }, locale: AiLocale): string {
   if (locale === "en") return `### ${y.year} (${y.ganZhi}, age ${y.age})`;
+  if (locale === "ja") return `### ${y.year}年（${y.ganZhi}、${y.age}歳）`;
+  if (locale === "ko") return `### ${y.year}년 (${y.ganZhi}, ${y.age}세)`;
   const sui = locale === "zhs" ? "岁" : "歲";
   return `### ${y.year}年（${y.ganZhi}，${y.age}${sui}）`;
 }
@@ -161,7 +180,7 @@ export function liuNianHeadingLine(y: { year: number; ganZhi: string; age: numbe
  */
 const GZ_RE = "[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]";
 /** 佔位符痕跡:短橫/破折號配歲、空括號、ages 佔位等 */
-const PLACEHOLDER_RE = /[-–—]\s*[歲岁]|[歲岁][（(]\s*[-–—]\s*[)）]|[(（]\s*[-–—]\s*[)）]\s*[：:]|ages?\s*[-–—(\[]/i;
+const PLACEHOLDER_RE = /[-–—]\s*[歲岁歳세]|[歲岁歳세][（(]\s*[-–—]\s*[)）]|[(（]\s*[-–—]\s*[)）]\s*[：:]|ages?\s*[-–—(\[]/i;
 
 interface StepDecadal {
   ganzhi: string;
@@ -171,14 +190,14 @@ interface StepDecadal {
 /** 從行首(md 前綴後)或行尾(短行)抓"<干支>運";行內佔位符形狀也抓(限短行)。 */
 function dayunGanzhiInLine(line: string): string | null {
   const t = line.trim();
-  let m = t.match(new RegExp(`^[\\s#>*\\-–—\\d.)\\]\\*]{0,12}(${GZ_RE})(?:[運运]|\\s+Luck Period)`));
+  let m = t.match(new RegExp(`^[\\s#>*\\-–—\\d.)\\]\\*]{0,12}(${GZ_RE})(?:[運运]|\\s*대운|\\s+Luck Period)`));
   if (m) return m[1]!;
   if (t.length <= 36) {
-    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s+Luck Period)\\s*$`));
+    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s*대운|\\s+Luck Period)\\s*$`));
     if (m) return m[1]!;
   }
   if (PLACEHOLDER_RE.test(t) && t.length <= 64) {
-    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s+Luck Period)`));
+    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s*대운|\\s+Luck Period)`));
     if (m) return m[1]!;
   }
   return null;
@@ -247,7 +266,7 @@ export function makeFortuneLineFixer(
     }
     // 2) 流年小標題(不含運)
     const t = line.trim();
-    if (!/[運运]/.test(t)) {
+    if (!/[運运]|대운/.test(t)) {
       const yrm = t.match(/(\d{4})/);
       const gm = t.match(gzRe);
       if (yrm) {
@@ -269,7 +288,7 @@ export function makeFortuneLineFixer(
           current = decadalByYear.get(Number(yrm[1]!)) ?? current;
           seenStep = true;
         }
-      } else if (gm && (/年/.test(t) || /age/i.test(t))) {
+      } else if (gm && (/[年년]/.test(t) || /age/i.test(t))) {
         // 無年份數字:年（辛丑年） / 年 丙午（歲）
         const fixed = yearByGanzhi.get(gm[1]!);
         if (fixed && (t.length <= 28 || /^#{1,4}\s/.test(t))) {

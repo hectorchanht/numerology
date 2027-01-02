@@ -41,7 +41,7 @@ People drawn to the I Ching and Chinese metaphysics usually lack knowledge and j
 - 🗂️ **History**: past readings stored on-device (IndexedDB) — tap to restore instantly with zero AI calls; records never leave the device
 - ⚡ **AI cache**: identical chart + section hits the server cache (90 days), saving budget and returning in seconds
 - 📄 **PDF export**
-- 🌐 **Trilingual UI**: Traditional Chinese (default) / Simplified Chinese / English, one-tap switch
+- 🌐 **Five-language UI**: Traditional Chinese (default) / Simplified Chinese / English / 日本語 / 한국어, one-tap switch
 
 ## Live Version
 

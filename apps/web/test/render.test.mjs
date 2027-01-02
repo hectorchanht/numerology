@@ -39,9 +39,10 @@ function check(html, where) {
   assert.deepEqual(leaked, [], `${where} 漏出 i18n key`);
 }
 
-let i18n;
+let i18n, packs;
 before(async () => {
   i18n = await loadLib("i18n");
+  packs = await loadLib("localePacks");
   const { YIJING_STRINGS } = await loadLib("yijingStrings");
   KEYS = new Set([...Object.keys(i18n.STRINGS.zht), ...Object.keys(YIJING_STRINGS)]);
   const script = await loadLib("script");
@@ -92,8 +93,9 @@ const CARDS = [
   ...["personality", "career", "wealth", "relationship", "health", "luck", "crosssystem"].map((segKey) => [`SectionBasis:SectionBasis:${segKey}`, ({ chart }) => ({ chart, segKey })]),
   ["ChatPanel", ({ input }) => ({ input })],
 ];
-for (const locale of ["zht", "zhs", "en"]) {
+for (const locale of ["zht", "zhs", "en", "ja", "ko"]) {
   test(`命盤卡片以真引擎數據渲染:${locale}`, async (t) => {
+    await packs.loadPack(locale);
     i18n.setLocale(locale);
     clientSnapshot = true;
     try {
@@ -101,7 +103,11 @@ for (const locale of ["zht", "zhs", "en"]) {
         await t.test(id, async () => {
           const [file, name = file] = id.split(":");
           const mod = await loadFile(`components/${file}.tsx`);
-          for (const c of CASES) check(renderToStaticMarkup(h(mod[name], props(c))), `${id} ${c.input.year}`);
+          for (const c of CASES) {
+            const html = renderToStaticMarkup(h(mod[name], props(c)));
+            check(html, `${id} ${c.input.year}`);
+            if (process.env.DUMP) (await import("node:fs")).appendFileSync(process.env.DUMP, `${locale}\t${id}\t${visible(html).replace(/<[^>]*>/g, "\u0001")}\n`);
+          }
         });
       }
     } finally {

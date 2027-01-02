@@ -277,5 +277,7 @@ export function liuyaoActionCard(input: {
 export function speechLang(locale: string): string {
   if (locale === "zhs") return "zh-CN";
   if (locale === "en") return "en-US";
+  if (locale === "ja") return "ja-JP";
+  if (locale === "ko") return "ko-KR";
   return "zh-HK";
 }

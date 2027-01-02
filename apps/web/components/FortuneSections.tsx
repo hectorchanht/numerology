@@ -3,6 +3,8 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { DaYunAnalysis, FortuneAnalysis, GanzhiRelation, ZiweiScopeFortune } from "@numerology/engine";
+import { getPack, phrase } from "@/lib/localePacks";
+import { lockScript } from "@/lib/script";
 import { useLocale, useScript, type TKey } from "@/lib/i18n";
 import { markdownTermComponents, withTermHighlights } from "@/lib/highlightTerms";
 import {
@@ -35,7 +37,7 @@ function RelChips({ rels, tkdc, bingLin }: { rels: GanzhiRelation[]; tkdc: strin
   return (
     <div className="pill-grp">
       {bingLin ? <span className="tag accent">{z("岁运并临")}</span> : null}
-      {tkdc.length ? <span className="tag accent">{z("天克地冲")}</span> : null}
+      {tkdc.length ? <span className="tag accent">{z("天克地沖")}</span> : null}
       {rels.map((r, i) => (
         <span className="tag" key={i}>{z(`${r.kind} ${r.chars.join("")}${r.hua ? `→${r.hua}` : ""}`)}</span>
       ))}
@@ -46,15 +48,19 @@ function RelChips({ rels, tkdc, bingLin }: { rels: GanzhiRelation[]; tkdc: strin
 
 /* ── 術語 pills(點按出釋義,沿用術語底線系統) ─────────────────── */
 
+/** 引擎出簡體:先轉繁體先撞得中術語表,顯示再交畀 z。 */
+const hant = (s: string) => lockScript(s, "zht");
+
 function BaziPills({ d }: { d: DaYunAnalysis }) {
   const { t } = useLocale();
+  const { z } = useScript();
   return (
     <div className="pill-grp">
       <span className="grp-lbl">{t("fortune.grpBazi")}</span>
-      <span className="tag">{withTermHighlights(`${t("fortune.lblTiangan")}·${d.ganShiShen}`)}</span>
+      <span className="tag">{withTermHighlights(`${t("fortune.lblTiangan")}·${hant(d.ganShiShen)}`, z)}</span>
       {d.hideShiShen.map((h, i) => (
         <span className="tag" key={i}>
-          {withTermHighlights(`${t("fortune.lblHidden")}·${h.gan}${h.shiShen}`)}
+          {withTermHighlights(`${t("fortune.lblHidden")}·${hant(h.gan + h.shiShen)}`, z)}
         </span>
       ))}
       {d.suppliesUseGod ? <span className="tag accent">{t("fortune.useGodHit")}</span> : null}
@@ -63,18 +69,20 @@ function BaziPills({ d }: { d: DaYunAnalysis }) {
 }
 
 function ZiweiPills({ scope }: { scope: ZiweiScopeFortune }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { z } = useScript();
   return (
     <div className="pill-grp">
       <span className="grp-lbl">{t("fortune.grpZiwei")}</span>
       <span className="tag">
         {withTermHighlights(
-          `${t("fortune.lblDecadal")}·${scope.heavenlyStem}${scope.earthlyBranch}·行${scope.palaceName}`,
+          `${t("fortune.lblDecadal")}·${scope.heavenlyStem}${scope.earthlyBranch}·${phrase("行{p}", locale, (x) => x, { p: hant(scope.palaceName) })}`,
+          z,
         )}
       </span>
       {scope.sihua.map((s, i) => (
         <span className="tag" key={i}>
-          {withTermHighlights(`化${s.type}·${s.star}→${s.intoPalace}`)}
+          {withTermHighlights(hant(`化${s.type}·${s.star}→${s.intoPalace}`), z)}
         </span>
       ))}
     </div>
@@ -93,18 +101,19 @@ function YearPills({
   lens: Lens;
 }) {
   const { t } = useLocale();
+  const { z } = useScript();
   return (
     <div className="pill-grp">
       {lens !== "ziwei" ? (
         <>
-          <span className="tag">{withTermHighlights(`${t("fortune.lblYear")}·${ganShiShen}`)}</span>
+          <span className="tag">{withTermHighlights(`${t("fortune.lblYear")}·${hant(ganShiShen)}`, z)}</span>
           {suppliesUseGod ? <span className="tag accent">{t("fortune.useGodHit")}</span> : null}
         </>
       ) : null}
       {lens !== "bazi"
         ? yearly?.sihua.map((s, i) => (
             <span className="tag" key={i}>
-              {withTermHighlights(`化${s.type}·${s.star}→${s.intoPalace}`)}
+              {withTermHighlights(hant(`化${s.type}·${s.star}→${s.intoPalace}`), z)}
             </span>
           ))
         : null}
@@ -115,7 +124,8 @@ function YearPills({
 /* ── 大運↔大限雙軌圖:每步大運指向其同期大限 ──────────────────── */
 
 function DualLane({ fortune, lens }: { fortune: FortuneAnalysis; lens: Lens }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { z } = useScript();
   const showBazi = lens !== "ziwei";
   const showZiwei = lens !== "bazi";
   return (
@@ -137,7 +147,7 @@ function DualLane({ fortune, lens }: { fortune: FortuneAnalysis; lens: Lens }) {
                   {d.ziweiDecadal.heavenlyStem}
                   {d.ziweiDecadal.earthlyBranch}
                 </span>
-                <span className="dl-meta">行{d.ziweiDecadal.palaceName}</span>
+                <span className="dl-meta">{phrase("行{p}", locale, z, { p: z(d.ziweiDecadal.palaceName) })}</span>
               </div>
             ) : null}
           </div>
@@ -282,7 +292,7 @@ export function FortuneYears({
 /* ── 流月:referenceYear 十二流月,當前月高亮 ───────────────────── */
 
 export function FortuneMonths({ fortune }: { fortune: FortuneAnalysis }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { z } = useScript();
   const list = fortune.bazi.liuYue;
   if (!list.length) return null;
@@ -294,7 +304,7 @@ export function FortuneMonths({ fortune }: { fortune: FortuneAnalysis }) {
           <div className={`dl-col${m.isCurrent ? " now" : ""}`} key={m.index}>
             <div className="dl-cell bazi">
               <span className="dl-gz">{z(m.ganZhi)}</span>
-              <span className="dl-meta">{z(m.monthName)} · {z(m.ganShiShen)}</span>
+              <span className="dl-meta">{getPack(locale) ? z(`${m.monthName}月`) : z(m.monthName)} · {z(m.ganShiShen)}</span>
             </div>
             <RelChips rels={m.relations} tkdc={[]} />
           </div>

@@ -1,5 +1,5 @@
 import { castChart, analyzeFortune } from "@numerology/engine";
-import { streamFortuneReport, streamFortuneSection, activeProviderName } from "@numerology/ai";
+import { streamFortuneReport, streamFortuneSection, activeProviderName, toAiLocale } from "@numerology/ai";
 import { parseBirthInput } from "@/lib/birth";
 import { ensureEnv } from "@/lib/env";
 import { streamToPrimedResponse } from "@/lib/stream";
@@ -41,7 +41,7 @@ export async function POST(req: Request): Promise<Response> {
     const ai = { ...resolveServerAi(body), captureThinking: true };
     const section = typeof body.section === "string" && body.section.trim() ? body.section.trim() : undefined;
     const lens = body.lens === "bazi" || body.lens === "ziwei" ? body.lens : "both";
-    const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
+    const locale = toAiLocale(body.locale);
     // AI 響應緩存:同一輸入+同一配置直接複用 KV 中的上次結果,不再燒預算。
     const kv = sharedCacheKv(ai);
     const cached = await prepareCachedStream(

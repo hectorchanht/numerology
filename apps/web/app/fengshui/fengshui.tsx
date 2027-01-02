@@ -1,5 +1,6 @@
 "use client";
 
+import { phrase } from "@/lib/localePacks";
 import { useRef, useState } from "react";
 import { useLocale, useScript } from "@/lib/i18n";
 import { Icon } from "@/components/Icon";
@@ -22,7 +23,7 @@ const STATE_COLOR: Record<StarState, string> = {
 const STATE_SHORT: Record<StarState, string> = { 當旺: "旺", 生氣: "生", 退氣: "退", 死氣: "死", 平: "平" };
 
 export default function FengshuiTool() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { z } = useScript();
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -44,14 +45,14 @@ export default function FengshuiTool() {
     const sha = result.palaces.filter((p) => p.note.includes("煞")).map((p) => z(p.gongName)).join("");
     return {
       title: t("fengshui.title"),
-      heroName: t("fengshui.sitGua", { gua: z(sit) }) + " · " + z(result.xiangGua) + "向",
+      heroName: t("fengshui.sitGua", { gua: z(sit) }) + " · " + phrase("{g}向", locale, z, { g: z(result.xiangGua) }),
       heroValue: t("fengshui.yun", { yun: result.yunNum }),
       heroUnit: t("fengshui.title"),
       heroNote: `${t("fengshui.yunStar")}${result.palaces[4]!.yun}`,
       rows: [
-        { label: "旺財", value: wangCai || "—", accent: true },
-        { label: "旺丁", value: wangDing || "—", accent: true },
-        { label: "煞位", value: sha || "—" },
+        { label: z("旺財"), value: wangCai || "—", accent: true },
+        { label: z("旺丁"), value: wangDing || "—", accent: true },
+        { label: z("煞位"), value: sha || "—" },
       ],
       disclaimer: t("fengshui.disclaimer"),
       cta: t("fengshui.cta"),
@@ -129,7 +130,7 @@ export default function FengshuiTool() {
         <div>
           <div className="card" style={{ marginBottom: 12, textAlign: "center" }}>
             <div style={{ fontSize: 19, fontWeight: 700 }}>
-              {t("fengshui.sitGua", { gua: z(sit) })} · {z(result.xiangGua)}向
+              {t("fengshui.sitGua", { gua: z(sit) })} · {phrase("{g}向", locale, z, { g: z(result.xiangGua) })}
             </div>
             <div style={{ color: "var(--accent-text)", fontWeight: 700, marginTop: 4 }}>
               {t("fengshui.yun", { yun: result.yunNum })}
@@ -142,7 +143,7 @@ export default function FengshuiTool() {
               return (
                 <div key={g} style={{ background: "var(--card)", borderRadius: "var(--radius)", padding: "10px 8px", minHeight: 104, fontSize: 13 }}>
                   <div style={{ fontWeight: 700, marginBottom: 4 }}>
-                    {z(p.gongName)}{g}宮
+                    {phrase("{g}宮", locale, z, { g: `${z(p.gongName)}${g}` })}
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span className="muted">{t("fengshui.yunStar")}</span><span>{p.yun}</span>

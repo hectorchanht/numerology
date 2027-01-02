@@ -1,6 +1,6 @@
 "use client";
 
-import { PronouncePair, type SpeechLang } from "@dawn-studio/pronounce";
+import { PronouncePair, type PronounceLocale, type SpeechLang } from "@dawn-studio/pronounce";
 import { fixYijingSpeech } from "./speechText.js";
 
 /** 粵 + 普 兩掣並排(共用 @dawn-studio/pronounce 嘅 PronouncePair);易經多音字先糾音。
@@ -15,7 +15,7 @@ export function DualPronounce({
   readings,
 }: {
   text: string;
-  locale: "zht" | "zhs" | "en";
+  locale: PronounceLocale;
   mode?: "single" | "all";
   readings?: { "zh-HK"?: string; "zh-TW"?: string };
 }) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { phrase } from "@/lib/localePacks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Solar } from "lunar-javascript";
 import Link from "next/link";
@@ -20,7 +21,7 @@ const TIME_RANGE = [
   "11:00-13:00", "13:00-15:00", "15:00-17:00", "17:00-19:00", "19:00-21:00", "21:00-23:00", "23:00-01:00",
 ] as const;
 
-const DATE_LOCALE = { zht: "zh-HK", zhs: "zh-CN", en: "en-US" } as const;
+const DATE_LOCALE = { zht: "zh-HK", zhs: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR" } as const;
 const TIP_TKEY = ["daily.tip0", "daily.tip1", "daily.tip2", "daily.tip3", "daily.tip4"] as const;
 
 export default function DailyTool() {
@@ -119,7 +120,7 @@ export default function DailyTool() {
   return (
     <div ref={cardRef}>
       <h1 className="large">{t("daily.title")}</h1>
-      <p className="muted" style={{ margin: "4px 0 4px" }}>{dateStr} · {z(d.dayGZ)}日</p>
+      <p className="muted" style={{ margin: "4px 0 4px" }}>{dateStr} · {phrase("{d}日", locale, z, { d: z(d.dayGZ) })}</p>
       <p className="muted" style={{ margin: "0 0 16px" }}>
         {t("daily.lunar", { date: z(d.lunar.toString()) })}
       </p>
@@ -139,7 +140,7 @@ export default function DailyTool() {
           <div className="card daily-personal">
             <div className="trend-head">
               <span className="trend-title">{t("daily.personal")}</span>
-              <span className="tag trend-now-tag">{z(d.dayGZ)}日</span>
+              <span className="tag trend-now-tag">{phrase("{d}日", locale, z, { d: z(d.dayGZ) })}</span>
             </div>
             <p className="muted" style={{ margin: "4px 0 0" }}>
               {t("daily.forChart", { dm: z(b.dayMaster), ug: z(b.tiaohou.useGods.join("、")) })}
@@ -149,7 +150,7 @@ export default function DailyTool() {
             <p style={{ margin: "4px 0", color: "var(--ok-text)", fontWeight: 600 }}>{t(toneKey("do"))}</p>
             <p style={{ margin: "4px 0", color: "var(--warn-text)", fontWeight: 600 }}>{t(toneKey("avoid"))}</p>
             <p className="muted" style={{ margin: "6px 0 0" }}>
-              {t("daily.jishi")} {d.best.map((x) => `${z(x.zhi)}時 ${x.range}`).join(" · ")}
+              {t("daily.jishi")} {d.best.map((x) => `${phrase("{z}時", locale, z, { z: z(x.zhi) })} ${x.range}`).join(" · ")}
             </p>
           </div>
         );
@@ -172,12 +173,12 @@ export default function DailyTool() {
       <div className="card" style={{ marginBottom: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 6 }}>
           <span className="muted">{t("daily.chongSha")}</span>
-          <span>{t("daily.clashNote", { chong: z(d.chongSx) })} · 煞{z(d.sha)}</span>
+          <span>{t("daily.clashNote", { chong: z(d.chongSx) })} · {phrase("煞{d}", locale, z, { d: z(d.sha) })}</span>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
           <span className="muted">{t("daily.jishi")}</span>
           <span>
-            {d.best.map((b) => `${z(b.zhi)}時 ${b.range}`).join(" · ")}
+            {d.best.map((b) => `${phrase("{z}時", locale, z, { z: z(b.zhi) })} ${b.range}`).join(" · ")}
           </span>
         </div>
       </div>

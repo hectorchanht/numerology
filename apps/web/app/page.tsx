@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { BirthInput, ChartResult, FortuneAnalysis } from "@numerology/engine";
 import type { BirthFormValue } from "@/lib/formTypes";
 import { useLocale, STRINGS, type TKey, useScript } from "@/lib/i18n";
+import { getPack } from "@/lib/localePacks";
 import { go, goBack, goAi, setAiView, useAiView, useNav, type AiView, type Screen } from "@/lib/nav";
 import { setChatAvailable } from "@/lib/chatJump";
 import { currentLuckStep } from "@/lib/ganzhi";
@@ -35,6 +36,8 @@ import { loadAi } from "@/lib/aiSettings";
 import { repairFortuneMarkdown } from "@/lib/fortuneRepair";
 import { upsertReading, saveSection, getReading, readingId, type Reading } from "@/lib/history";
 import { joinThinking } from "@/lib/thinking";
+
+const CREED_EN = "Dawn's apps are built by one creator, for himself first and for everyone, free — no ads, no data selling, basics free forever.";
 
 type Mode = "known" | "infer";
 type Sys = "bazi" | "ziwei";
@@ -413,9 +416,9 @@ export default function Home() {
           {locale === "zhs" ? null : (
             <p className="creed-signoff">
               <a href="https://dawnstudio.app/#manifesto">
-                {locale === "en"
-                  ? "Dawn's apps are built by one creator, for himself first and for everyone, free — no ads, no data selling, basics free forever."
-                  : "Dawn 嘅軟件由一位 creator 為自己而起、畀全世界免費用 — 冇廣告、唔賣數據、基本功能永遠免費。代天而行，願你離苦得樂。"}
+                {getPack(locale)?.page[CREED_EN] ?? (locale === "en"
+                  ? CREED_EN
+                  : "Dawn 嘅軟件由一位 creator 為自己而起、畀全世界免費用 — 冇廣告、唔賣數據、基本功能永遠免費。代天而行，願你離苦得樂。")}
               </a>
             </p>
           )}
@@ -439,16 +442,16 @@ export default function Home() {
               <div className="split split-chart">
             <div className="split-main">
               <div className="who">
-                <div className="avatar" aria-hidden="true">{ready.input.gender}</div>
+                <div className="avatar" aria-hidden="true">{z(ready.input.gender)}</div>
                 <div>
                   <div className="name">
                     {ready.chart.input.year}-{String(ready.chart.input.month).padStart(2, "0")}-
                     {String(ready.chart.input.day).padStart(2, "0")}{" "}
                     {String(ready.chart.input.hour).padStart(2, "0")}:
-                    {String(ready.chart.input.minute ?? 0).padStart(2, "0")} · {ready.chart.input.gender}
+                    {String(ready.chart.input.minute ?? 0).padStart(2, "0")} · {z(ready.chart.input.gender)}
                   </div>
                   <div className="meta">
-                    {z(ready.chart.bazi.lunarDate)} ·{" "}
+                    {getPack(locale) ? t("daily.lunar", { date: z(ready.chart.bazi.lunarDate) }) : z(ready.chart.bazi.lunarDate)} ·{" "}
                     {ready.chart.meta.trueSolarTimeApplied
                       ? t("chart.corrected", { lon: ready.chart.meta.correction?.longitude ?? "", off: ready.chart.meta.correction?.offsetMinutes ?? "" })
                       : t("chart.notCorrected")}

@@ -17,7 +17,7 @@ test("每个分节 key 都有三地标题(非空)", () => {
   for (const seg of ALL) {
     const t = SEGMENT_TITLES[seg.key];
     assert.ok(t, `缺少标题对照: ${seg.key}`);
-    for (const loc of ["zht", "zhs", "en"]) {
+    for (const loc of ["zht", "zhs", "en", "ja", "ko"]) {
       assert.ok(t[loc] && t[loc].trim().length > 0, `${seg.key} 缺少 ${loc} 标题`);
     }
   }

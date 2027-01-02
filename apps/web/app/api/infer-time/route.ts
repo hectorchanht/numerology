@@ -1,5 +1,5 @@
 import { castHourCandidates } from "@numerology/engine";
-import { streamHourInference, HOUR_INFER_MAX_TOKENS, type ChatTurn } from "@numerology/ai";
+import { streamHourInference, HOUR_INFER_MAX_TOKENS, type ChatTurn, toAiLocale } from "@numerology/ai";
 import { parseHourInferInput } from "@/lib/birth";
 import { ensureEnv } from "@/lib/env";
 import { streamToPrimedResponse } from "@/lib/stream";
@@ -27,7 +27,7 @@ export async function POST(req: Request): Promise<Response> {
     const message = typeof body.message === "string" ? body.message : "";
     const history = Array.isArray(body.history) ? body.history.slice(-16) : [];
     const candidates = castHourCandidates(input);
-    const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
+    const locale = toAiLocale(body.locale);
     const ai = withMacThinking(resolveServerAi(body));
     const stream = lockTextStream(streamHourInference(candidates, history, message, { ai, locale, maxTokens: answerMaxTokens(ai, HOUR_INFER_MAX_TOKENS) }), await scriptLocker(locale));
     return await streamToPrimedResponse(stream, primeTimeoutMs(ai));

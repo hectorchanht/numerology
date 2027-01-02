@@ -1,7 +1,7 @@
 import { castZiweiFeixing, castZiweiHoroscope, favorableDirections, MAYA_META, type ChartResult, type CrossSystemResult, type EphemerisResult, type GanzhiRelation, type FortuneAnalysis, type HeluoResult, type HeluoClasses, type JinsuoLuck, type QizhengResult, type HuangjiResult, type LiurenResult, type MayaResult, type PlanetaryHourResult, type TaixuanResult, type NumberLoreResult, type BirthLoreResult, type JyotishResult, type EgyptianResult, type MetonicResult } from "@numerology/engine";
 import { Solar } from "lunar-javascript";
 import { heluoText, LIUREN_METHODS, SCIENCE_NOTES } from "@numerology/knowledge";
-import type { AiLocale } from "./prompts.js";
+import { contentLocale, type AiLocale } from "./prompts.js";
 
 /** 上下文包:命盤事實 + 注意事項,供報告與對話共享同一份"真相"。 */
 export interface ContextPack {
@@ -386,7 +386,7 @@ export function crossSystemFacts(
   const REF = { order: "階數", cells: "格數", line: "行和", total: "總和" } as const;
   const marks = k.marks.map((m) => `${m.system === "lifepath" ? "生命靈數" : "九星年星"} ${m.value} 落第 ${m.row + 1} 行第 ${m.col + 1} 列`);
   const dist = Object.entries(r.distribution).map(([w, n]) => `${w} ${n}`).join("、");
-  const notes = SCIENCE_NOTES.map((n) => `- [${n.id}] ${n.claim[locale]}(${cite(n.cite)})${n.reviewed ? "" : "(待校對)"}`);
+  const notes = SCIENCE_NOTES.map((n) => `- [${n.id}] ${n.claim[contentLocale(locale)]}(${cite(n.cite)})${n.reviewed ? "" : "(待校對)"}`);
   // 時間週期:與頁面週期卡同一引擎結果;只作位置對照,不進上方五行表。
   let cycleBlock = "";
   if (cycles) {

@@ -1,11 +1,13 @@
 "use client";
 
 import { createElement, useCallback, useEffect, useSyncExternalStore } from "react";
+import type { AiLocale } from "@numerology/ai";
+import { baseDict, getPack, loadPack, packVersion, subscribePacks } from "./localePacks.js";
 import { LOCALE_SCRIPT, isScriptWarm, lockScript, subscribeScript, warmScriptFor } from "./script.js";
 
-/** 支持的界面語言:繁體(香港用語,默認)/簡體/英文。 */
-export type Locale = "zht" | "zhs" | "en";
-export const LOCALES: readonly Locale[] = ["zht", "zhs", "en"];
+/** 支持的界面語言:繁體(香港用語,默認)/簡體/英文/日文/韓文。日、韓字典喺 locales/,按需載入。 */
+export type Locale = AiLocale;
+export const LOCALES: readonly Locale[] = ["zht", "zhs", "en", "ja", "ko"];
 export const DEFAULT_LOCALE: Locale = "zht";
 const LS_KEY = "numerology-locale";
 
@@ -2922,7 +2924,12 @@ const en: Record<TKey, string> = {
   "cross.planet.Ketu": "Ketu",
 };
 
-export const STRINGS: Record<Locale, Record<TKey, string>> = { zht, zhs, en };
+export const STRINGS: Record<"zht" | "zhs" | "en", Record<TKey, string>> = { zht, zhs, en };
+
+/** 某語言嘅一條文案:語言包 → 後備字典 → key 本身。 */
+export function uiText(key: TKey, locale: Locale): string {
+  return getPack(locale)?.ui[key] ?? STRINGS[baseDict(locale)][key] ?? key;
+}
 
 /** 填充模板中的 {name} 占位符。 */
 export function fmt(template: string, vars: Record<string, string | number> = {}): string {
@@ -2935,7 +2942,7 @@ function readStored(): Locale {
   if (typeof window === "undefined") return DEFAULT_LOCALE;
   try {
     const v = window.localStorage.getItem(LS_KEY);
-    if (v === "zht" || v === "zhs" || v === "en") return v;
+    if ((LOCALES as readonly (string | null)[]).includes(v)) return v as Locale;
   } catch {
     /* ignore */
   }
@@ -2947,12 +2954,16 @@ let current: Locale = readStored();
 const listeners = new Set<() => void>();
 
 // App 啟動即預熱當前語言嘅簡繁字典(每個 runtime 一次),首屏盡量唔閃。
-if (typeof window !== "undefined") void warmScriptFor(LOCALE_SCRIPT[current]);
+if (typeof window !== "undefined") {
+  void warmScriptFor(LOCALE_SCRIPT[current]);
+  void loadPack(current);
+}
 
 export function setLocale(l: Locale): void {
   if (l === current) return;
   current = l;
   void warmScriptFor(LOCALE_SCRIPT[l]);
+  void loadPack(l);
   try {
     window.localStorage.setItem(LS_KEY, l);
   } catch {
@@ -2975,10 +2986,11 @@ export function useLocale(): {
   t: (key: TKey, vars?: Record<string, string | number>) => string;
 } {
   const locale = useSyncExternalStore(subscribe, () => current, () => DEFAULT_LOCALE);
+  useSyncExternalStore(subscribePacks, packVersion, () => 0); // 語言包到咗就重渲染
   return {
     locale,
     setLocale,
-    t: (key, vars) => fmt(STRINGS[locale][key] ?? key, vars),
+    t: (key, vars) => fmt(uiText(key, locale), vars),
   };
 }
 
@@ -2997,33 +3009,39 @@ export function useScript(): {
   const { locale } = useLocale();
   const target = LOCALE_SCRIPT[locale];
   const ready = useSyncExternalStore(subscribeScript, () => isScriptWarm(target), () => false);
+  const packs = useSyncExternalStore(subscribePacks, packVersion, () => 0); // 入 deps:語言包到咗 z/zT 換身份
   useEffect(() => {
     void warmScriptFor(target);
   }, [target]);
   const z = useCallback(
     (s: string | null | undefined): string => (s ? (ready ? lockScript(s, locale) : s) : ""),
-    [ready, locale],
+    [ready, locale, packs],
   );
   const zT = useCallback(
     (s: string | null | undefined): string => (s ? (ready ? lockScript(s, locale, "zh-Hant") : s) : ""),
-    [ready, locale],
+    [ready, locale, packs],
   );
   return { locale, z, zT };
 }
 
-const SWITCH_LABELS: Record<Locale, string> = { zht: "繁", zhs: "简", en: "EN" };
+const SWITCH_LABELS: Record<Locale, string> = { zht: "繁", zhs: "简", en: "EN", ja: "日", ko: "한" };
+
+/** 語言全名(endonym):頂欄 select 用。 */
+export const LOCALE_NAMES: Record<Locale, string> = { zht: "繁體中文", zhs: "简体中文", en: "English", ja: "日本語", ko: "한국어" };
 
 /** 語言切換器 aria-label:跟界面字形(zhs 唔可以出繁體「語言」)。 */
 export const LOCALE_SWITCH_ARIA: Record<Locale, string> = {
   zht: "language / 語言",
   zhs: "language / 语言",
   en: "language / 語言",
+  ja: "language / 言語",
+  ko: "language / 언어",
 };
 
 /** `<html lang>` 跟隨界面語言。 */
-export const HTML_LANG: Record<Locale, string> = { zht: "zh-Hant", zhs: "zh-Hans", en: "en" };
+export const HTML_LANG: Record<Locale, string> = { zht: "zh-Hant", zhs: "zh-Hans", en: "en", ja: "ja", ko: "ko" };
 
-/** 三向語言切換器:繁 / 簡 / EN(分段控件,放在設定頁)。 */
+/** 語言切換器:繁 / 簡 / EN / 日 / 한(分段控件,放在設定頁)。 */
 export function LocaleSwitch(): React.ReactElement {
   const { locale, setLocale: set } = useLocale();
   return createElement(

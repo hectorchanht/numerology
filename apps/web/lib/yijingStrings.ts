@@ -3,10 +3,14 @@
  * 三地字典,與 apps/web/lib/i18n.ts 同模式,但獨立存放(不動 i18n.ts)。
  * 通過 useLocale() 的 locale 取值: YIJING_STRINGS[id][locale]。
  */
-export type YijingLocale = "zht" | "zhs" | "en";
-export const YIJING_LOCALES: readonly YijingLocale[] = ["zht", "zhs", "en"];
+import type { Locale } from "./i18n.js";
+import { baseDict, getPack } from "./localePacks.js";
 
-type Dict = Record<YijingLocale, string>;
+export type YijingLocale = Locale;
+/** 寫喺本檔嘅三語;ja / ko 喺 locales/ 語言包。 */
+export const YIJING_LOCALES: readonly ("zht" | "zhs" | "en")[] = ["zht", "zhs", "en"];
+
+type Dict = Record<"zht" | "zhs" | "en", string>;
 
 const S = (zht: string, zhs: string, en: string): Dict => ({ zht, zhs, en });
 
@@ -302,7 +306,7 @@ export const YIJING_STRINGS: Record<string, Dict> = {
 export function yjT(id: string, locale: YijingLocale): string {
   const d = YIJING_STRINGS[id];
   if (!d) return id;
-  return d[locale] ?? d.zht;
+  return getPack(locale)?.yijing[id] ?? d[baseDict(locale)] ?? d.zht;
 }
 
 /** 簡單佔位符填充:{name} 形式。 */

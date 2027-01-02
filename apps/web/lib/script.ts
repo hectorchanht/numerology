@@ -1,6 +1,7 @@
 import { lockScriptSync, warmScript, type ZhScript } from "@dawn-studio/zh-convert";
 import type { TextStream } from "@numerology/ai";
 import type { Locale } from "./i18n.js";
+import { localTerm } from "./localePacks.js";
 
 /**
  * 字形鎖(簡⇄繁)——全站唯一入口,底層用 @dawn-studio/zh-convert(tongwen 詞組級、冪等)。
@@ -12,10 +13,10 @@ import type { Locale } from "./i18n.js";
  */
 
 /** UI 字形:zht 繁、zhs 簡;en 頁面上嘅中文(星曜/干支)跟長期規則用繁體。 */
-export const LOCALE_SCRIPT: Record<Locale, ZhScript> = { zht: "zh-Hant", zhs: "zh-Hans", en: "zh-Hant" };
+export const LOCALE_SCRIPT: Record<Locale, ZhScript> = { zht: "zh-Hant", zhs: "zh-Hans", en: "zh-Hant", ja: "zh-Hant", ko: "zh-Hant" };
 
-/** AI 正文字形:en 回覆係英文,唔鎖。 */
-const AI_SCRIPT: Record<Locale, ZhScript | null> = { zht: "zh-Hant", zhs: "zh-Hans", en: null };
+/** AI 正文字形:en / ja / ko 回覆唔係中文,唔鎖。 */
+const AI_SCRIPT: Record<Locale, ZhScript | null> = { zht: "zh-Hant", zhs: "zh-Hans", en: null, ja: null, ko: null };
 
 const warm: Record<ZhScript, boolean> = { "zh-Hant": false, "zh-Hans": false };
 const pending: Partial<Record<ZhScript, Promise<void>>> = {};
@@ -50,8 +51,10 @@ export function subscribeScript(fn: () => void): () => void {
  */
 export function lockScript(text: string, loc: Locale, from: ZhScript = "zh-Hans"): string {
   const target = LOCALE_SCRIPT[loc];
-  if (!text || (from === "zh-Hant" && target === "zh-Hant")) return text;
-  return lockScriptSync(text, target);
+  if (!text) return text;
+  // 日、韓:鎖成繁體之後再查命盤短詞表(劫財 → 겁재);查唔到就照出漢字。
+  const locked = from === "zh-Hant" && target === "zh-Hant" ? text : lockScriptSync(text, target);
+  return localTerm(locked, loc);
 }
 
 /**

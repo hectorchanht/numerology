@@ -68,7 +68,7 @@ function LuluBars() {
           <g key={p.pipe}>
             <rect className="hm-bar" x={x + 3} y={14 + ph - h} width={gw - 6} height={h} rx={2} />
             <text className="cy-axis" x={x + gw / 2} y={8 + ph - h} fontSize={9}>{p.value}</text>
-            <text className="cy-axis" x={x + gw / 2} y={BH - BB + 10} fontSize={10}>{z(p.pipe[0]!)}</text>
+            <text className="cy-axis" x={x + gw / 2} y={BH - BB + 10} fontSize={10}>{z(p.pipe)[0]}</text>
             <text className="cy-axis" x={x + gw / 2} y={BH - BB + 26} fontSize={9}>{p.month}</text>
           </g>
         );

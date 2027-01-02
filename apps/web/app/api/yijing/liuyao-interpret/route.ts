@@ -1,4 +1,4 @@
-import { chatStream, activeProviderName } from "@numerology/ai";
+import { chatStream, activeProviderName, toAiLocale } from "@numerology/ai";
 import { paigua, ganzhiForDate, castYijing, type YaoValue } from "@numerology/engine";
 import { getHexagram } from "@numerology/knowledge";
 import { ensureEnv } from "@/lib/env";
@@ -37,7 +37,7 @@ export async function POST(req: Request): Promise<Response> {
       fresh?: unknown;
     };
     const lines = body.lines;
-    const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
+    const locale = toAiLocale(body.locale);
     if (
       !Array.isArray(lines) ||
       lines.length !== 6 ||
@@ -85,7 +85,7 @@ export async function POST(req: Request): Promise<Response> {
       () =>
         chatStream(
           {
-            system: [{ text: liuyaoSystemPrompt() }],
+            system: [{ text: liuyaoSystemPrompt(locale) }],
             messages: [{ role: "user", content: userText }],
             maxTokens: answerMaxTokens(ai, 900),
             kind: "chat",

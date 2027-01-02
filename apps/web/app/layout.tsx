@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "zh_Hant",
-    alternateLocale: ["zh_Hans", "en"],
+    alternateLocale: ["zh_Hans", "en", "ja_JP", "ko_KR"],
     url: "/",
     siteName: "知命 · 八字紫微合參",
     title: "知命 · 八字紫微合參",
@@ -57,7 +57,7 @@ const SITE_JSONLD = {
   name: "知命 · 八字紫微合參",
   alternateName: "FateLearner · BaZi & Zi Wei",
   url: "https://numerology.dawnstudio.app",
-  inLanguage: ["zh-Hant", "zh-Hans", "en"],
+  inLanguage: ["zh-Hant", "zh-Hans", "en", "ja", "ko"],
   description:
     "AI 輔助的中國命理工具:八字四柱 + 紫微斗數合參解讀,另有易經占卦、六十四卦庫、六爻納甲與命理學院。",
   publisher: {
@@ -84,12 +84,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* Dawn Lang：?lang= / dawn-lang 先寫入 numerology-locale，下一段 script 及 lib/i18n.ts 照讀 */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts -- it has to run before the app reads its language */}
-        <script src="https://dawnstudio.app/lib/dawn-lang/v1/dawn-lang.js" data-langs="zht,zhs,en" data-key="numerology-locale" />
+        <script src="https://dawnstudio.app/lib/dawn-lang/v1/dawn-lang.js" data-langs="zht,zhs,en,ja,ko" data-key="numerology-locale" />
         {/* 首幀前按已存語言設 <html lang>(同 lib/i18n.ts 嘅 LS_KEY / HTML_LANG 一致),簡體 / 英文唔會先用繁體字形 */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'try{var l=localStorage.getItem("numerology-locale");if(l==="zhs")document.documentElement.lang="zh-Hans";else if(l==="en")document.documentElement.lang="en"}catch(e){}',
+              'try{var l=localStorage.getItem("numerology-locale");if(l==="zhs")document.documentElement.lang="zh-Hans";else if(l==="en"||l==="ja"||l==="ko")document.documentElement.lang=l}catch(e){}',
           }}
         />
         <script

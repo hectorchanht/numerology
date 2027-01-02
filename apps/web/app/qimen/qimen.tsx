@@ -1,5 +1,6 @@
 "use client";
 
+import { phrase } from "@/lib/localePacks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale, useScript } from "@/lib/i18n";
@@ -107,7 +108,7 @@ export default function QimenTool({ historyId }: { historyId?: string }) {
       heroUnit: t("qimen.yuanju", { jieqi: z(result.jieqi), yuan: z(result.yuan) }),
       heroNote: `${t("qimen.zhiFu")}${z(result.zhiFu)} · ${t("qimen.zhiShi")}${z(result.zhiShi)}`,
       rows: [
-        { label: t("qimen.askTime"), value: `${z(result.dayGanZhi)}日 ${z(result.timeGanZhi)}時` },
+        { label: t("qimen.askTime"), value: phrase("{d}日 {t}時", locale, z, { d: z(result.dayGanZhi), t: z(result.timeGanZhi) }) },
         { label: t("qimen.xunkong"), value: z(result.xunKong) },
         { label: t("qimen.patterns"), value: topPats || "—", accent: true },
       ],
@@ -144,7 +145,7 @@ export default function QimenTool({ historyId }: { historyId?: string }) {
     <div ref={cardRef}>
       <h1 className="large">{t("qimen.title")}</h1>
       <p className="muted" style={{ margin: "4px 0 16px" }}>
-        時家轉盤 · 拆補定局
+        {z("時家轉盤 · 拆補定局")}
       </p>
 
       {reviewAt !== null && (
@@ -191,7 +192,7 @@ export default function QimenTool({ historyId }: { historyId?: string }) {
             </div>
             <div className="muted" style={{ marginTop: 4 }}>
               {t("qimen.yuanju", { jieqi: z(result.jieqi), yuan: z(result.yuan) })}
-              {" · "}{z(result.dayGanZhi)}日 {z(result.timeGanZhi)}時
+              {" · "}{phrase("{d}日 {t}時", locale, z, { d: z(result.dayGanZhi), t: z(result.timeGanZhi) })}
             </div>
             <div className="muted" style={{ marginTop: 4 }}>
               {t("qimen.zhiFu")}{z(result.zhiFu)} · {t("qimen.zhiShi")}{z(result.zhiShi)}
@@ -209,9 +210,9 @@ export default function QimenTool({ historyId }: { historyId?: string }) {
               return (
                 <div key={g} style={{ background: "var(--card)", borderRadius: "var(--radius)", padding: "10px 8px", minHeight: 118, fontSize: 13 }}>
                   <div style={{ fontWeight: 700, marginBottom: 4 }}>
-                    {z(p.gongName)}{g}宮
-                    {p.maXing && <span style={{ color: "var(--accent-text)" }}> 馬</span>}
-                    {p.kongWang && <span style={{ color: "var(--label-2)" }}> 空</span>}
+                    {phrase("{g}宮", locale, z, { g: `${z(p.gongName)}${g}` })}
+                    {p.maXing && <span style={{ color: "var(--accent-text)" }}> {z("馬")}</span>}
+                    {p.kongWang && <span style={{ color: "var(--label-2)" }}> {z("空")}</span>}
                   </div>
                   <div>
                     <span style={{ color: "var(--accent-text)", fontWeight: 700 }}>{z(p.tianPan)}</span>

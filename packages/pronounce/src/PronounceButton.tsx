@@ -33,12 +33,16 @@ const SWITCH_WORD: Record<PronounceLocale, string> = {
   zht: "切換語言",
   zhs: "切换语言",
   en: "switch language",
+  ja: "言語を切り替え",
+  ko: "언어 바꾸기",
 };
 
 const SPEAK_WORD: Record<PronounceLocale, string> = {
   zht: "發音",
   zhs: "发音",
   en: "speak",
+  ja: "発音",
+  ko: "발음",
 };
 
 /** PronounceButton 的預設值(凍結):調用方可讀取/展開,勿另抄數字。 */

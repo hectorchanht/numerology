@@ -9,7 +9,7 @@ import type { Locale } from "./i18n.js";
  */
 
 const GZ_RE = "[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]";
-const PLACEHOLDER_RE = /[-–—]\s*[歲岁]|[歲岁][（(]\s*[-–—]\s*[)）]|[(（]\s*[-–—]\s*[)）]\s*[：:]|ages?\s*[-–—(\[]/i;
+const PLACEHOLDER_RE = /[-–—]\s*[歲岁歳세]|[歲岁歳세][（(]\s*[-–—]\s*[)）]|[(（]\s*[-–—]\s*[)）]\s*[：:]|ages?\s*[-–—(\[]/i;
 
 interface StepDecadal {
   ganzhi: string;
@@ -22,6 +22,8 @@ function dayunHeadingLine(
 ): string {
   if (locale === "en")
     return `### ${d.ganZhi} Luck Period (ages ${d.startAge}–${d.endAge} / ${d.startYear}–${d.endYear})`;
+  if (locale === "ja") return `### ${d.ganZhi}運（${d.startAge}–${d.endAge}歳／${d.startYear}–${d.endYear}年）`;
+  if (locale === "ko") return `### ${d.ganZhi} 대운 (${d.startAge}–${d.endAge}세 / ${d.startYear}–${d.endYear}년)`;
   const yun = locale === "zhs" ? "运" : "運";
   const sui = locale === "zhs" ? "岁" : "歲";
   return `### ${d.ganZhi}${yun}（${d.startAge}–${d.endAge}${sui}／${d.startYear}–${d.endYear}年）`;
@@ -29,20 +31,22 @@ function dayunHeadingLine(
 
 function liuNianHeadingLine(y: { year: number; ganZhi: string; age: number }, locale: Locale): string {
   if (locale === "en") return `### ${y.year} (${y.ganZhi}, age ${y.age})`;
+  if (locale === "ja") return `### ${y.year}年（${y.ganZhi}、${y.age}歳）`;
+  if (locale === "ko") return `### ${y.year}년 (${y.ganZhi}, ${y.age}세)`;
   const sui = locale === "zhs" ? "岁" : "歲";
   return `### ${y.year}年（${y.ganZhi}，${y.age}${sui}）`;
 }
 
 function dayunGanzhiInLine(line: string): string | null {
   const t = line.trim();
-  let m = t.match(new RegExp(`^[\\s#>*\\-–—\\d.)\\]\\*]{0,12}(${GZ_RE})(?:[運运]|\\s+Luck Period)`));
+  let m = t.match(new RegExp(`^[\\s#>*\\-–—\\d.)\\]\\*]{0,12}(${GZ_RE})(?:[運运]|\\s*대운|\\s+Luck Period)`));
   if (m) return m[1]!;
   if (t.length <= 36) {
-    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s+Luck Period)\\s*$`));
+    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s*대운|\\s+Luck Period)\\s*$`));
     if (m) return m[1]!;
   }
   if (PLACEHOLDER_RE.test(t) && t.length <= 64) {
-    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s+Luck Period)`));
+    m = t.match(new RegExp(`(${GZ_RE})(?:[運运]|\\s*대운|\\s+Luck Period)`));
     if (m) return m[1]!;
   }
   return null;
@@ -107,7 +111,7 @@ export function repairFortuneMarkdown(
       }
     }
     const t = line.trim();
-    if (!/[運运]/.test(t)) {
+    if (!/[運运]|대운/.test(t)) {
       const yrm = t.match(/(\d{4})/);
       const gm = t.match(gzRe);
       if (yrm) {
@@ -128,7 +132,7 @@ export function repairFortuneMarkdown(
           current = decadalByYear.get(Number(yrm[1]!)) ?? current;
           seenStep = true;
         }
-      } else if (gm && (/年/.test(t) || /age/i.test(t))) {
+      } else if (gm && (/[年년]/.test(t) || /age/i.test(t))) {
         const fixed = yearByGanzhi.get(gm[1]!);
         if (fixed && (t.length <= 28 || /^#{1,4}\s/.test(t))) {
           const yr = [...liuNianByYear.entries()].find(([, e]) => e.ganZhi === gm[1]!)?.[0];
@@ -176,7 +180,7 @@ function headingIdentity(line: string): string | null {
     .replace(/\)/g, "）")
     .replace(/[*_~\s　]+/g, "");
   // 大運:干支運（…YYYY…）/ en "GZ Luck Period (…YYYY…)"
-  let m = s.match(new RegExp(`^(${GZ_RE})(?:[運运]|LuckPeriod)（([^）]*)）`));
+  let m = s.match(new RegExp(`^(${GZ_RE})(?:[運运]|대운|LuckPeriod)（([^）]*)）`));
   if (m) {
     const ym = m[2]!.match(/(\d{4})/);
     if (!ym) return null;
@@ -184,7 +188,7 @@ function headingIdentity(line: string): string | null {
     return `D:${m[1]}:${ym[1]}`;
   }
   // 流年:YYYY年（干支…）/ en "YYYY (GZ, …)"
-  m = s.match(/^(\d{4})年?（([^）]*)）/);
+  m = s.match(/^(\d{4})[年년]?（([^）]*)）/);
   if (m) {
     const gm = m[2]!.match(new RegExp(`^${GZ_RE}`));
     if (!gm) return null;

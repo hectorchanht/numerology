@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, LocaleSwitch } from "@/lib/i18n";
+import { useLocale, LOCALES, LOCALE_NAMES, LOCALE_SWITCH_ARIA, HTML_LANG, type Locale } from "@/lib/i18n";
 import { go } from "@/lib/nav";
 import { Icon, type IconName } from "@/components/Icon";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -83,6 +83,21 @@ export function ToggleRow({
   );
 }
 
+/** 頂欄語言掣:原生 select,幾多種語言都係一個掣嘅闊度(320px 放唔落五格分段)。設定頁同側欄照用分段控件。 */
+function NavLocale() {
+  const { locale, setLocale } = useLocale();
+  return (
+    <span className="nav-locale">
+      <select value={locale} onChange={(e) => setLocale(e.target.value as Locale)} aria-label={LOCALE_SWITCH_ARIA[locale]}>
+        {LOCALES.map((l) => (
+          <option key={l} value={l} lang={HTML_LANG[l]}>{LOCALE_NAMES[l]}</option>
+        ))}
+      </select>
+      <Icon name="chevDown" small />
+    </span>
+  );
+}
+
 /** 頂部導航列:左邊 logo(或返回鍵)+ eyebrow,右邊 icon 按鈕;最右 [主題][齒輪 = 設定](桌面移去側欄)。 */
 export function ScreenNav({
   eyebrow,
@@ -113,7 +128,7 @@ export function ScreenNav({
         {children}
         {/* nav-global:桌面由側欄提供,喺度隱藏;語言切換排喺主題切換之前 */}
         <span className="nav-global">
-          <LocaleSwitch />
+          <NavLocale />
         </span>
         <ThemeToggle className="nav-global" />
         {gear ? (

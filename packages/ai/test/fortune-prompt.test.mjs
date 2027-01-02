@@ -273,3 +273,16 @@ test("v2:无 ziweiDecadal 数据时不抛错、不乱改", () => {
   assert.ok(fixed.includes("### 甲寅運（2–11歲／1995–2004年）"), "标题仍被修复");
   assert.ok(fixed.includes("紫微大限：無"), "无数据时無保持原样");
 });
+
+test("小標題:日、韓走樣都修得返,修好再修不變", () => {
+  const d = fortuneFixture.bazi.daYun[0], y = fortuneFixture.bazi.liuNian[0];
+  for (const [loc, bad, want] of [
+    ["ja", `### ${d.ganZhi}運（–歳／–年）`, `### ${d.ganZhi}運（${d.startAge}–${d.endAge}歳／${d.startYear}–${d.endYear}年）`],
+    ["ko", `### ${d.ganZhi} 대운（–세／–년）`, `### ${d.ganZhi} 대운 (${d.startAge}–${d.endAge}세 / ${d.startYear}–${d.endYear}년)`],
+    ["ja", `### ${y.year}年（–、–歳）`, `### ${y.year}年（${y.ganZhi}、${y.age}歳）`],
+    ["ko", `### ${y.year}년（–, –세）`, `### ${y.year}년 (${y.ganZhi}, ${y.age}세)`],
+  ]) {
+    assert.equal(fixFortuneHeadings(bad, fortuneFixture, loc), want);
+    assert.equal(fixFortuneHeadings(want, fortuneFixture, loc), want);
+  }
+});

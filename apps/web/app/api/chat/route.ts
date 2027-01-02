@@ -1,5 +1,5 @@
 import { castChart, analyzeFortune } from "@numerology/engine";
-import { streamFollowUp, activeProviderName, CHAT_MAX_TOKENS, type ChatTurn } from "@numerology/ai";
+import { streamFollowUp, activeProviderName, CHAT_MAX_TOKENS, type ChatTurn, toAiLocale } from "@numerology/ai";
 import { parseBirthInput } from "@/lib/birth";
 import { ensureEnv } from "@/lib/env";
 import { streamToPrimedResponse } from "@/lib/stream";
@@ -39,7 +39,7 @@ export async function POST(req: Request): Promise<Response> {
     const question = typeof body.question === "string" ? body.question.trim() : "";
     if (!question) throw new Error("追问内容不能为空");
     const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
-    const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
+    const locale = toAiLocale(body.locale);
     const customPrompt = typeof body.systemPrompt === "string" ? body.systemPrompt : "";
 
     const chart = castChart(input);

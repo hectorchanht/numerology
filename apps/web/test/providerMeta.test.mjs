@@ -24,13 +24,13 @@ test("filter:all=8, nokey=2, free=6(免key∪免费额度), paid=2", () => {
 // —— 每個 provider 的短名/note/cost key 在三語中都存在 ——
 test("providerMeta:shortKey/noteKey/costKey/filterKey 三语齐备", () => {
   for (const p of PROVIDER_META) {
-    for (const loc of LOCALES) {
+    for (const loc of Object.keys(STRINGS)) {
       assert.ok(STRINGS[loc][p.shortKey], `${p.name} shortKey 缺失@${loc}`);
       assert.ok(STRINGS[loc][p.noteKey], `${p.name} noteKey 缺失@${loc}`);
       assert.ok(STRINGS[loc][COST_LABEL_KEYS[p.cost]], `${p.name} costKey 缺失@${loc}`);
     }
   }
-  for (const loc of LOCALES) {
+  for (const loc of Object.keys(STRINGS)) {
     for (const f of Object.keys(FILTER_LABEL_KEYS)) {
       assert.ok(STRINGS[loc][FILTER_LABEL_KEYS[f]], `filter ${f} 缺失@${loc}`);
     }

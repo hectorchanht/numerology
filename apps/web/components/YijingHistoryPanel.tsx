@@ -5,6 +5,7 @@
  * 只含列表本體(載入/空狀態/記錄卡),頁面標題由各使用處自行渲染。
  */
 
+import { phrase } from "@/lib/localePacks";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getHexagram } from "@numerology/knowledge";
@@ -117,7 +118,7 @@ function CastRow({ rec, loc, zT }: { rec: YijingCast; loc: YijingLocale; zT: (s:
             ) : null}
             <span className="muted" style={{ fontSize: "0.85rem", marginLeft: "0.5rem" }}>
               {sum!.moving.length > 0
-                ? `${sum!.moving.length} 動爻`
+                ? `${sum!.moving.length} ${zT("動爻")}`
                 : ""}
               {sum!.verdict ? ` · ${zT(sum!.verdict)}` : ""}
             </span>
@@ -136,10 +137,10 @@ function CastRow({ rec, loc, zT }: { rec: YijingCast; loc: YijingLocale; zT: (s:
           </span>
           <span style={{ flex: 1 }}>
             <span style={{ fontFamily: "var(--serif)", fontSize: "1.1rem" }}>
-              {zT(qm.dun)}{qm.ju}局
+              {phrase("{d}{n}局", loc, zT, { d: zT(qm.dun), n: qm.ju })}
             </span>
             <span className="muted" style={{ fontSize: "0.85rem", marginLeft: "0.5rem" }}>
-              {zT(qm.jieqi)} · {zT(qm.yuan)} · {zT(qm.dayGanZhi)}日 {zT(qm.timeGanZhi)}時
+              {zT(qm.jieqi)} · {zT(qm.yuan)} · {phrase("{d}日 {t}時", loc, zT, { d: zT(qm.dayGanZhi), t: zT(qm.timeGanZhi) })}
             </span>
           </span>
           <span className="muted" style={{ fontSize: "0.9rem", whiteSpace: "nowrap" }}>

@@ -28,8 +28,22 @@ const SYS_ZHT = `你是六爻納甲解卦助手。只根據下面給出的納甲
 - 無動爻看旺衰與世應;多動爻先看交重之爻,再看動爻之間生剋。
 嚴格區分「卦象顯示的傾向」(可肯定)與「具體事件」(不可編造)。`;
 
-export function liuyaoSystemPrompt(): string {
-  return SYS_ZHT;
+/**
+ * 易經兩條路由嘅 SYS 寫明「輸出繁體中文」;日、韓換成該語言。
+ * zht / zhs / en 原文不動(zhs 靠字形鎖,en 靠 user 末句),舊緩存照用。
+ */
+export function inLanguage(sys: string, locale: string): string {
+  const out =
+    locale === "ja"
+      ? "輸出日文(です・ます體、日本新字體,卦名保留漢字)"
+      : locale === "ko"
+        ? "輸出韓文(해요體,卦名用韓文,首次出現附漢字)"
+        : null;
+  return out ? sys.replace("輸出繁體中文", out) : sys;
+}
+
+export function liuyaoSystemPrompt(locale: YijingLocale = "zht"): string {
+  return inLanguage(SYS_ZHT, locale);
 }
 
 function yaoLine(y: LiuyaoResult["yaos"][number]): string {
@@ -60,7 +74,11 @@ export function buildLiuyaoUserText(input: LiuyaoPromptInput): string {
   parts.push(
     locale === "en"
       ? "Interpret this Six-Yao (Najia) casting in English, within 400 words."
-      : "請解讀此六爻納甲盤,400字以內。",
+      : locale === "ja"
+        ? "この六爻断易の盤を日本語(です・ます調、新字体)で400字以内で読み解いてください。"
+        : locale === "ko"
+          ? "이 육효 납갑 괘를 한국어(해요체)로 400자 이내로 풀이해 주세요."
+          : "請解讀此六爻納甲盤,400字以內。",
   );
   return parts.join("\n");
 }

@@ -42,7 +42,7 @@ export function posterName(s: string, loc: YijingLocale): string {
 }
 
 /** 生成日期按當前語言格式化(唔用瀏覽器系統語言,避免 zht 頁出簡體/英文日期)。 */
-const DATE_LOCALE: Record<YijingLocale, string> = { zht: "zh-HK", zhs: "zh-CN", en: "en-US" };
+const DATE_LOCALE: Record<YijingLocale, string> = { zht: "zh-HK", zhs: "zh-CN", en: "en-US", ja: "ja-JP", ko: "ko-KR" };
 export function posterDate(d: Date, loc: YijingLocale): string {
   return d.toLocaleDateString(DATE_LOCALE[loc], { year: "numeric", month: "long", day: "numeric" });
 }

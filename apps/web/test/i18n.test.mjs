@@ -1,11 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STRINGS, DEFAULT_LOCALE, LOCALES, fmt, setLocale } from "../test-dist/i18n.js";
+import { readFileSync } from "node:fs";
+import { STRINGS, DEFAULT_LOCALE, LOCALES, HTML_LANG, fmt, setLocale, uiText } from "../test-dist/i18n.js";
+import { YIJING_STRINGS, yjT } from "../test-dist/yijingStrings.js";
+import { PROVINCES, COUNTRIES, locName } from "../test-dist/locations.js";
+import { allGlossary, findTermMatches, termText } from "../test-dist/highlightTerms.js";
+import { lockScript, warmScriptFor } from "../test-dist/script.js";
+import { getPack, loadPack } from "../test-dist/localePacks.js";
 
 // —— 默認語言為繁體 ——
-test("i18n:默认语言为 zht,三种语言齐备", () => {
+test("i18n:默认语言为 zht,五种语言齐备", () => {
   assert.equal(DEFAULT_LOCALE, "zht");
-  assert.deepEqual([...LOCALES].sort(), ["en", "zhs", "zht"]);
+  assert.deepEqual([...LOCALES].sort(), ["en", "ja", "ko", "zhs", "zht"]);
 });
 
 // —— 字典完整性:三地 key 完全一致 ——
@@ -61,4 +67,84 @@ test("i18n:settings.filter.recommended 三语齐备", () => {
 test("i18n:zht 文案不含粵語口語字", () => {
   const bad = Object.entries(STRINGS.zht).filter(([, v]) => /[嘅咗喺唔嚟佢啲睇撳冇揀㗎]|而家/.test(v));
   assert.deepEqual(bad, []);
+});
+
+// —— 日、韓語言包 ——
+const OWN = { ja: /[\u3040-\u30ff\u4e00-\u9fff]/, ko: /[\uac00-\ud7a3]/ };
+const WRONG = { ja: /[\uac00-\ud7a3]/, ko: /[\u3040-\u30ff]/ };
+const tokens = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join(" ");
+
+test("i18n:語言包未載入時用繁體,唔會空白", () => {
+  assert.equal(getPack("ja"), undefined);
+  assert.equal(uiText("form.submit", "ja"), "排盤");
+});
+
+for (const l of ["ja", "ko"]) {
+  test(`i18n:${l} 語言包 key 與各來源完全一致`, async () => {
+    await loadPack(l);
+    const p = getPack(l);
+    assert.deepEqual(Object.keys(p.ui).sort(), Object.keys(STRINGS.zht).sort());
+    assert.deepEqual(Object.keys(p.yijing).sort(), Object.keys(YIJING_STRINGS).sort());
+    for (const g of allGlossary()) assert.ok(p.glossary[g.term], `${l} 欠釋義:${g.term}`);
+    for (const c of [...PROVINCES, ...COUNTRIES].flatMap((r) => [r.provinceHant ?? r.countryHant, ...r.cities.map((x) => x.nameHant)]))
+      assert.ok(p.places[c], `${l} 欠地名:${c}`);
+  });
+
+  test(`i18n:${l} 無英文句子、無另一種語言、佔位符齊全`, async () => {
+    await loadPack(l);
+    const p = getPack(l);
+    const src = { ...STRINGS.zht, ...Object.fromEntries(Object.entries(YIJING_STRINGS).map(([k, v]) => [k, v.zht])) };
+    const bad = Object.entries({ ...p.ui, ...p.yijing }).filter(
+      ([k, v]) => !v.trim() || (!OWN[l].test(v) && /\b[a-z]{2,} [a-z]{2,}\b/.test(v)) || WRONG[l].test(v) || (tokens(v) !== tokens(src[k]) && tokens(v) !== tokens(STRINGS.en[k] ?? YIJING_STRINGS[k]?.en ?? "")),
+    );
+    assert.deepEqual(bad, []);
+  });
+}
+
+test("i18n:ja / ko 真係行到畫面嗰條路(文案、易經、釋義、地名、命盤短詞)", async () => {
+  await Promise.all([loadPack("ja"), loadPack("ko"), warmScriptFor("zh-Hant")]);
+  assert.equal(uiText("form.gender", "ja"), "性別");
+  assert.match(uiText("form.title", "ko"), /[가-힣]/);
+  assert.match(yjT("nav.yijing", "ko"), /[가-힣]/);
+  assert.match(termText(allGlossary().find((g) => g.term === "食神"), "ko"), /[가-힣]/);
+  assert.equal(locName("ja", "纽约", "紐約"), "ニューヨーク");
+  assert.equal(locName("ko", "纽约", "紐約"), "뉴욕");
+  assert.equal(lockScript("劫财", "ko"), "겁재");
+  assert.equal(lockScript("命宫", "ja"), "命宮");
+  // 查唔到嘅整句(古籍原文)原樣出繁體,唔會拆到半中半韓
+  assert.equal(lockScript("元亨利貞,君子以自強不息", "ko", "zh-Hant"), "元亨利貞,君子以自強不息");
+  assert.equal(lockScript("得令:月支 午 本氣 丁(火)屬官殺", "ko", "zh-Hant"), "得令:月支 午 本氣 丁(火)屬官殺");
+  // 引擎數據:農曆、起運、短詞組合都要齊譯
+  assert.equal(lockScript("一九九〇年閏五月廿三", "ko", "zh-Hant"), "1990년 윤5월 23일");
+  assert.equal(lockScript("一九九〇年臘月初十", "ja", "zh-Hant"), "1990年12月10日");
+  assert.equal(lockScript("7年4月20天后起运", "ko"), "생후 7년 4개월 20일");
+  assert.equal(lockScript("空亡寅卯", "ko"), "공망 寅卯");
+});
+
+test("i18n:head 嘅 Dawn 語言載體同首幀 script 認得每種語言", () => {
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  assert.deepEqual(/data-langs="([^"]+)"/.exec(layout)[1].split(",").sort(), [...LOCALES].sort());
+  for (const l of LOCALES) if (l !== DEFAULT_LOCALE) assert.ok(layout.includes(`l==="${l}"`), l);
+  for (const l of LOCALES) assert.ok(HTML_LANG[l], l);
+});
+
+// 十神陰陽:釋義同引擎一致(2027-01-02 前 食神 / 傷官 寫反咗)
+test("術語:食神同陰陽、傷官異陰陽,五種語言都啱", async () => {
+  await Promise.all([loadPack("ja"), loadPack("ko")]);
+  const g = (t) => allGlossary().find((x) => x.term === t);
+  assert.match(g("食神").zht, /陰陽相同/);
+  assert.match(g("傷官").zht, /陰陽相異/);
+  assert.match(g("食神").en, /same polarity/);
+  assert.match(g("傷官").en, /opposite polarity/);
+  assert.match(termText(g("食神"), "ja"), /陰陽が同じ/);
+  assert.match(termText(g("傷官"), "ja"), /陰陽が(異な|違)/);
+  assert.match(termText(g("食神"), "ko"), /음양이 같/);
+  assert.match(termText(g("傷官"), "ko"), /음양이 다/);
+});
+
+test("術語:日文普通詞入面嘅單字唔當術語(場合、障害),獨立出現先當", () => {
+  const hits = (x) => findTermMatches(x).map((m) => m.term);
+  assert.deepEqual(hits("その場合は障害に注意します。"), []);
+  assert.deepEqual(hits("これは「合」です。"), ["合"]);
+  assert.ok(hits("三合與六合").length > 0);
 });

@@ -6,6 +6,8 @@
 // 2026-11 對照 GeoNames 修正經度:大同 124.82→113.29、中山 121.63→113.38、資陽 112.32→104.65、海南州 102.37→100.61(首府共和)。
 // nameHant 由 @dawn-studio/zh-convert s2tConvertLineSync 一次性預轉(見 /tmp/preconvert.mjs),UI 按 locale 直接揀,免 runtime 轉換。
 
+import { getPack } from "./localePacks.js";
+
 export interface City { name: string; nameHant: string; longitude: number; latitude: number }
 export interface Province { province: string; provinceHant: string; cities: City[] }
 
@@ -76,5 +78,5 @@ export const REGIONS: Region[] = [
 
 /** 按 UI locale 取地名:zhs → 簡體,其餘(zht/en) → 繁體(跟 app 既有 LOCALE_SCRIPT convention)。 */
 export function locName(locale: string, name: string, nameHant: string): string {
-  return locale === "zhs" ? name : nameHant;
+  return locale === "zhs" ? name : getPack(locale)?.places[nameHant] ?? nameHant;
 }

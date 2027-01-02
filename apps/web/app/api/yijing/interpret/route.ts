@@ -1,10 +1,11 @@
-import { chatStream, activeProviderName } from "@numerology/ai";
+import { chatStream, activeProviderName, toAiLocale } from "@numerology/ai";
 import { castYijing } from "@numerology/engine";
 import { getHexagram, yaoName } from "@numerology/knowledge";
 import { ensureEnv } from "@/lib/env";
 import { streamToPrimedResponse } from "@/lib/stream";
 import { primeTimeoutMs } from "@/lib/primeTimeout";
 import { errorResponse } from "@/lib/http";
+import { inLanguage } from "@/lib/liuyaoPrompt";
 import { prepareCachedStream, sharedCacheKv } from "@/lib/aiCache";
 import { scriptLocker } from "@/lib/script";
 import { sha256hex } from "@/lib/hash";
@@ -46,7 +47,11 @@ function buildUserText(hexNum: number, lines: number[], locale: string, question
   parts.push(
     locale === "en"
       ? "Interpret this casting for the asker's situation in English, within 400 words."
-      : "請解讀此卦,400字以內。",
+      : locale === "ja"
+        ? "この卦を、尋ねた人の状況に合わせて日本語(です・ます調、新字体)で400字以内で読み解いてください。"
+        : locale === "ko"
+          ? "묻는 사람의 상황에 맞춰 이 괘를 한국어(해요체)로 400자 이내로 풀이해 주세요."
+          : "請解讀此卦,400字以內。",
   );
   return parts.join("\n");
 }
@@ -72,7 +77,7 @@ export async function POST(req: Request): Promise<Response> {
     };
     const hexNum = body.hexagram;
     const lines = body.lines;
-    const locale = body.locale === "zhs" || body.locale === "en" ? body.locale : "zht";
+    const locale = toAiLocale(body.locale);
     // 問題選填:字串,去頭尾空白,上限 200 字(唔係問題唔收)
     const question =
       typeof body.question === "string" && body.question.trim()
@@ -112,7 +117,7 @@ export async function POST(req: Request): Promise<Response> {
       () =>
         chatStream(
           {
-            system: [{ text: SYS_ZHT }],
+            system: [{ text: inLanguage(SYS_ZHT, locale) }],
             messages: [{ role: "user", content: userText }],
             maxTokens: answerMaxTokens(ai, 900),
             kind: "chat",
