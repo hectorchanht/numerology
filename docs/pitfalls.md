@@ -8,6 +8,8 @@ Traps this repo has already hit, each checked against the code on 2026-12-28 (co
 - **The answer cache does not know what year it is.** `aiCacheKey` (`apps/web/lib/aiCache.ts`) has no `referenceYear`, and entries live 90 days, so a reading written before 立春 is served after it. Monthly facts have the same problem inside the 90 days.
 - **Bump `PROMPT_VERSION` when the facts change, not only the prompt text.** `packages/ai/src/context.ts` feeds the report, fortune and chat routes. Commits `e185e73` and `711967b` added facts there without a bump of `fortune/v8`; `5ca615a` did the same after `report/v14`. `apps/web/test/prompt-version.test.mjs` now hashes what every cached AI route really sends and fails when it changes under the same version: bump the version first, then update its `GOLDEN` entry.
 
+- **lunar-javascript names five solar terms in Simplified** (惊蛰, 谷雨, 小满, 芒种, 处暑) and our tables are keyed in Traditional. Normalise before any lookup: `docs/runbooks/lunar-javascript-simplified-terms.md`.
+
 ## Streams, errors and budget
 
 - **Attach every listener before the stream starts.** `streamToPrimedResponse` (`apps/web/lib/stream.ts`) adds its second `text` listener after the first chunk, so other events in the same network chunk are lost to the reader while the cache keeps the full text. `@dawn-studio/ai-cache` 0.7.0 has the same code: fix it there too.

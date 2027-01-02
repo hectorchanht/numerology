@@ -97,3 +97,38 @@ test("qimen: 陽遁例(2026-04-06 清明,陽遁4局)", () => {
   const dp = Object.fromEntries(r.palaces.map((p) => [p.gong, p.diPan]));
   assert.equal(dp[r.ju], "戊");
 });
+
+// 節氣名由 lunar-javascript 而來,其中五個為簡體(惊蛰/谷雨/小满/芒种/处暑);局數表以繁體為鍵。
+const TERMS = [
+  "冬至", "小寒", "大寒", "立春", "雨水", "驚蟄", "春分", "清明", "穀雨", "立夏", "小滿", "芒種",
+  "夏至", "小暑", "大暑", "立秋", "處暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪", "大雪",
+];
+
+test("qimen: 全年逐日起局不拋錯,二十四節氣齊全且為繁體,陰陽遁分界正確", () => {
+  const seen = new Set();
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(Date.UTC(2026, 0, 1 + i));
+    const r = castQimen({ year: 2026, month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: 12 });
+    const idx = TERMS.indexOf(r.jieqi);
+    assert.notEqual(idx, -1, `${d.toISOString().slice(0, 10)} 節氣名 ${r.jieqi}`);
+    assert.equal(r.dun, idx < 12 ? "陽遁" : "陰遁", r.jieqi);
+    assert.ok(r.ju >= 1 && r.ju <= 9, `${r.jieqi} 局數 ${r.ju}`);
+    seen.add(r.jieqi);
+  }
+  assert.equal(seen.size, 24);
+});
+
+test("qimen: 五個簡繁異形節氣各得本節氣局數", () => {
+  const cases = [
+    [3, 10, "驚蟄", "陽遁", [1, 7, 4]],
+    [4, 25, "穀雨", "陽遁", [5, 2, 8]],
+    [5, 25, "小滿", "陽遁", [5, 2, 8]],
+    [6, 10, "芒種", "陽遁", [6, 3, 9]],
+    [8, 28, "處暑", "陰遁", [1, 7, 4]],
+  ];
+  for (const [month, day, jieqi, dun, ju] of cases) {
+    const r = castQimen({ year: 2026, month, day, hour: 12 });
+    assert.deepEqual([r.jieqi, r.dun], [jieqi, dun]);
+    assert.equal(r.ju, ju[["上元", "中元", "下元"].indexOf(r.yuan)], jieqi);
+  }
+});

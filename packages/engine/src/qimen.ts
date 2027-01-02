@@ -1,4 +1,4 @@
-import { Solar } from "lunar-javascript";
+import { Solar, type Lunar } from "lunar-javascript";
 
 /**
  * 奇門遁甲·時家轉盤(拆補定局)引擎。純函數,確定性,零 AI。
@@ -100,6 +100,17 @@ const JU_TABLE: Record<string, [number, number, number]> = {
   寒露: [6, 9, 3], 霜降: [5, 2, 8], 立冬: [6, 9, 3], 小雪: [5, 2, 8],
   大雪: [4, 1, 7], 冬至: [1, 7, 4], 小寒: [2, 8, 5], 大寒: [3, 9, 6],
 };
+/** 二十四節氣,大雪起:與 lunar-javascript 節氣表同序。 */
+const JIEQI_ORDER = [
+  "大雪", "冬至", "小寒", "大寒", "立春", "雨水", "驚蟄", "春分", "清明", "穀雨", "立夏", "小滿",
+  "芒種", "夏至", "小暑", "大暑", "立秋", "處暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪",
+] as const;
+/** 節氣名歸一為繁體。lunar-javascript 有五個簡體名(如惊蛰),故按其表中位置取名,不比對字形。 */
+function jieqiName(lunar: Lunar, raw: string): string {
+  const i = Object.keys(lunar.getJieQiTable()).indexOf(raw);
+  if (i < 0) throw new Error(`奇門:未知節氣 ${raw}`);
+  return JIEQI_ORDER[i % 24]!;
+}
 /** 節氣日干 → 三元(0上/1中/2下) */
 function yuanOfGan(gan: string): number {
   if ("甲己丁壬".includes(gan)) return 0;
@@ -163,7 +174,7 @@ export function castQimen(input: QimenInput): QimenResult {
 
   // 定局:節氣 + 三元(拆補)
   const jq = lunar.getPrevJieQi();
-  const jieqi = jq.getName();
+  const jieqi = jieqiName(lunar, jq.getName());
   const jqSolar = jq.getSolar();
   const jqParts = jqSolar.toYmdHms().match(/(\d+)-(\d+)-(\d+) (\d+):(\d+)/)!;
   const jqTime = new Date(
