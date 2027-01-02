@@ -14,7 +14,7 @@ const GOLDEN = {
   "report": ["report/v14", "ce824e35235b2fe8"],
   "fortune": ["fortune/v8", "7cb4ec4738d6b4f1"],
   "chat": ["chat/v4", "ab1fbe7e5cab383f"],
-  "explain": ["explain/v2", "2bbc5040238c3e71"],
+  "explain": ["explain/v3", "1377b58c032bdc72"],
   "yijing/interpret": ["yijing-interpret/v3", "dfc34d5f584d854b"],
   "yijing/liuyao-interpret": ["liuyao-interpret/v3", "7c87554173b86d78"],
 };

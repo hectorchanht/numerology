@@ -146,7 +146,8 @@ export function SelectionToolbar() {
     placement: "top",
     strategy: "fixed",
     transform: false, // 卡內仲有 fixed 嘅模型選單;transform 會令佢被 overflow 裁走
-    middleware: [offset(10), flip({ padding: 8 }), shift({ padding: 8 })],
+    // crossAxis:上下都放唔落(細機長答案)就移返入螢幕,釋義喺最頂,唔可以俾裁走
+    middleware: [offset(10), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })],
     whileElementsMounted: autoUpdate,
   });
   useEffect(() => {

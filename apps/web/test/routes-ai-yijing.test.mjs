@@ -225,4 +225,5 @@ test("explain:釋義冇講五行陰陽,模型嘅答案原樣返", async () => {
 test("explain:工具列喺模型答案上面顯示釋義原文", () => {
   const bar = readFileSync(new URL("../components/SelectionToolbar.tsx", import.meta.url), "utf8");
   assert.match(bar, /facts\.map\([^]*\{f\.text\}[^]*<GlossaryNote \/>[^]*<ReactMarkdown/);
+  assert.match(bar, /shift\(\{[^}]*crossAxis: true/, "卡片頂(釋義)唔可以出咗螢幕");
 });
